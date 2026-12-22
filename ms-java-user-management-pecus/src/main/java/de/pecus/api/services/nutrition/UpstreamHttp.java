@@ -2,7 +2,7 @@ package de.pecus.api.services.nutrition;
 
 import java.io.IOException;
 
-/** Minimal HTTP access to the USDA and translation APIs (replaceable in tests). */
+/** Minimal HTTP access to the USDA API (replaceable in tests). */
 public interface UpstreamHttp {
 
     /** Status code and body of an upstream response. */

@@ -1,6 +1,6 @@
 package de.pecus.api.entities;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.io.Serializable;
 
 /**

@@ -16,11 +16,9 @@ public class LimitsConfig implements WebMvcConfigurer {
     private final int maxBodyBytes;
 
     public LimitsConfig(@Value("${app.limits.nutrition-per-minute:60}") int nutritionPerMinute,
-                        @Value("${app.limits.translate-per-minute:60}") int translatePerMinute,
                         @Value("${app.limits.writes-per-minute:400}") int writesPerMinute,
                         @Value("${app.limits.max-body-bytes:65536}") int maxBodyBytes) {
-        this.rateLimits = new RateLimitInterceptor(nutritionPerMinute, translatePerMinute, writesPerMinute,
-                Clock.systemUTC());
+        this.rateLimits = new RateLimitInterceptor(nutritionPerMinute, writesPerMinute, Clock.systemUTC());
         this.maxBodyBytes = maxBodyBytes;
     }
 

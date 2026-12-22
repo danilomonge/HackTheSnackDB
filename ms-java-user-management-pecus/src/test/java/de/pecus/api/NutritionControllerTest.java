@@ -22,7 +22,7 @@ class NutritionControllerTest {
 
     private static MockMvc mvc(NutritionServiceTest.FakeHttp http, String usdaKey) {
         return MockMvcBuilders.standaloneSetup(
-                new NutritionControllerImpl(new NutritionService(http, usdaKey, ""))).build();
+                new NutritionControllerImpl(new NutritionService(http, usdaKey))).build();
     }
 
     @Test
@@ -66,34 +66,5 @@ class NutritionControllerTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.detail", is("USDA request failed with HTTP 403")))
                 .andExpect(jsonPath("$.detail", not(containsString("secret"))));
-    }
-
-    @Test
-    void translateUsesDefaultsAndReturnsText() throws Exception {
-        NutritionServiceTest.FakeHttp http = new NutritionServiceTest.FakeHttp();
-        http.body = "{\"responseData\":{\"translatedText\":\"Ingredient: sugar\"},\"responseStatus\":200}";
-        mvc(http, "").perform(post("/api/translate").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"text\":\"Zucker\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.text", is("sugar")));
-    }
-
-    private static org.springframework.test.web.servlet.ResultActions translate(String body) throws Exception {
-        NutritionServiceTest.FakeHttp http = new NutritionServiceTest.FakeHttp();
-        http.body = "{\"responseData\":{\"translatedText\":\"x\"},\"responseStatus\":200}";
-        return mvc(http, "").perform(post("/api/translate").contentType(MediaType.APPLICATION_JSON).content(body));
-    }
-
-    @Test
-    void translateBoundsTheTextLength() throws Exception {
-        translate("{\"text\":\"" + "a".repeat(450) + "\"}").andExpect(status().isOk());
-        translate("{\"text\":\"" + "a".repeat(451) + "\"}").andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void translateOnlyBetweenGermanAndEnglish() throws Exception {
-        translate("{\"text\":\"a\",\"source_lang\":\"en\",\"target_lang\":\"de\"}").andExpect(status().isOk());
-        translate("{\"text\":\"a\",\"source_lang\":\"fr\"}").andExpect(status().isBadRequest());
-        translate("{\"text\":\"a\",\"target_lang\":\"zh\"}").andExpect(status().isBadRequest());
     }
 }

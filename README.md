@@ -2,7 +2,7 @@
 
 REST API and database for [HackTheSnack](https://github.com/danilomonge/HackTheSnack), the web app that reverse-engineers the recipe of a supermarket product from its ingredient list.
 
-The API stores the **products**, their **ingredients**, the **recipes** (which ingredients a product contains) and every saved **evaluation** (the estimated percentage of each ingredient). The HackTheSnack frontend uses it for *Search / autofill*, *Save*, *My Recipes* and *Statistics*. It also serves the **nutrition facts** (USDA) and **translations** (the free, keyless MyMemory API) of the nutrition dialog, so the API keys never reach the browser.
+The API stores the **products**, their **ingredients**, the **recipes** (which ingredients a product contains) and every saved **evaluation** (the estimated percentage of each ingredient). The HackTheSnack frontend uses it for *Search / autofill*, *Save*, *My Recipes* and *Statistics*. It also serves the **nutrition facts** of the nutrition dialog from USDA FoodData Central (the only external API it calls), so the API key never reaches the browser.
 
 | | |
 |---|---|
@@ -22,13 +22,13 @@ The API stores the **products**, their **ingredients**, the **recipes** (which i
 Browser (GitHub Pages, Flet/Pyodide)
         │  HTTPS + CORS
         ▼
-Render: Spring Boot API  (this repo, Docker) ──▶ USDA FoodData Central, MyMemory
+Render: Spring Boot API  (this repo, Docker) ──▶ USDA FoodData Central
         │  JDBC over TLS, Supabase session pooler (IPv4)
         ▼
 Supabase: PostgreSQL  (schema in src/main/resources/db/schema.sql)
 ```
 
-* **Spring Boot 2.7 / Java 17**, Spring Data JPA (Hibernate 5.6), HikariCP, Log4j2, springdoc-openapi.
+* **Spring Boot 4.2 / Java 17**, Spring Data JPA (Hibernate 7), HikariCP, Log4j2, springdoc-openapi.
 * The database schema is owned by [`schema.sql`](ms-java-user-management-pecus/src/main/resources/db/schema.sql). Hibernate runs with `ddl-auto=validate`: it never changes tables, it only checks that the entities match them on startup.
 * `DataInitializer` makes sure the `DEFAULT` brand/category/subcategory rows (id 1) exist on every start.
 * Rows are never physically deleted. `DN_ACTIVO = false` marks them as removed (soft delete).
@@ -117,15 +117,14 @@ POST /evaluation
 
 The evaluation and all its lines are written in one transaction. `resultList` has at most 100 items; percentages are numbers from 0 to 100; every `recipeId` must be the active association of that product with that `ingredientId` (otherwise `400`).
 
-### Nutrition dialog (USDA / translation)
+### Nutrition dialog (USDA)
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/nutrition?ingredient=sugar` | `{"data": {name, kcal, carbs, fat, protein, sodium (mg), per: "100g"}}` or `{"data": null}`. Exact (case-insensitive) matches among USDA branded foods; every value is the median over all exact matches |
-| `POST` | `/api/translate` | `{"text": "Zucker", "source_lang": "DE", "target_lang": "EN"}` (languages optional, case-insensitive, only `DE` and `EN`; text at most 450 characters) → `{"text": "sugar"}`. Uses MyMemory (free; no key, account or card; German input is sent as `Zutat: …` so MyMemory answers with machine translation). Translations and USDA results (also "no match", for 24 h) are cached in memory |
 | `GET` | `/health` | `{"ok": true}` (the web app pings it on start-up) |
 
-Errors are `{"detail": "..."}` with status 400 (invalid input), 429 (limit reached), 503 (`USDA_API_KEY` missing) or 502 (USDA / translation failed, e.g. MyMemory's daily quota). Neither URLs nor keys appear in them.
+USDA results (also "no match") are cached in memory for 24 h. Errors are `{"detail": "..."}` with status 400 (invalid input), 429 (limit reached), 503 (`USDA_API_KEY` missing) or 502 (USDA failed). Neither URLs nor keys appear in them.
 
 ### Limits
 
@@ -134,9 +133,8 @@ Kept in memory, so they reset on restart. A `429` carries `Retry-After`.
 | Limit | Default | Setting (`app.limits.*`) |
 |---|---|---|
 | `/api/nutrition` per client address and minute | 60 | `nutrition-per-minute` |
-| `/api/translate` per client address and minute | 60 | `translate-per-minute` |
 | Writes (`POST`, `DELETE`) per client address and minute (saving a 30-ingredient recipe takes about 90) | 400 | `writes-per-minute` |
-| Calls to USDA and MyMemory per hour, all clients together (cache hits are free) | 900 | `upstream-per-hour` |
+| Calls to USDA per hour, all clients together (cache hits are free) | 900 | `upstream-per-hour` |
 | Request body (`413`) | 64 KiB | `max-body-bytes` |
 
 The client address is `CF-Connecting-IP` (set by Cloudflare in front of Render), else the first `X-Forwarded-For` entry, else the connection's address.
@@ -164,7 +162,6 @@ Everything is configured through environment variables (see [`application.yml`](
 | `PORT` | `8087` | HTTP port (Render sets it automatically) |
 | `JPA_DDL_AUTO` | `validate` | Leave as is in production |
 | `USDA_API_KEY` | empty | USDA FoodData Central key for `/api/nutrition` (free at https://fdc.nal.usda.gov/api-key-signup) |
-| `MYMEMORY_EMAIL` | empty | Optional contact e-mail for MyMemory (`/api/translate`): raises its free limit from 5,000 to 50,000 characters a day |
 | `KEEP_AWAKE_URL` | empty (off) | Public health URL the API pings every 10 min to stay awake on Render's free plan |
 | `KEEP_AWAKE_ZONE`, `KEEP_AWAKE_FROM_HOUR`, `KEEP_AWAKE_UNTIL_HOUR` | `Europe/Berlin`, `6`, `23` | Daily window for those pings. Production uses `0`–`24` (always awake, ≤ 744 of the 750 free hours) because the API is the workspace's only free service |
 

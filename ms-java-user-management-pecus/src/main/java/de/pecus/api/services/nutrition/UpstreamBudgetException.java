@@ -1,6 +1,6 @@
 package de.pecus.api.services.nutrition;
 
-/** The hourly allowance of calls to USDA / MyMemory is used up. */
+/** The hourly allowance of calls to USDA is used up. */
 public class UpstreamBudgetException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;

@@ -30,6 +30,9 @@ spring:
     name: hackthesnackdb-api
   main:
     banner-mode: "off"
+  jackson:
+    # Keeps the JSON as it was with Jackson 2 (e.g. property order).
+    use-jackson2-defaults: true
   servlet:
     multipart:
       enabled: false
@@ -62,18 +65,15 @@ spring:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://danilomonge.github.io,http://localhost:*,http://127.0.0.1:*}
-  # Nutrition dialog of the web app (/api/nutrition, /api/translate). The keys
-  # stay on the server; empty USDA key -> 503. Translation uses the keyless MyMemory API
-  # (an optional contact e-mail raises its daily limit from 5,000 to 50,000 characters).
+  # Nutrition dialog of the web app (/api/nutrition). The key stays on the
+  # server; empty USDA key -> 503.
   nutrition:
     usda-api-key: ${USDA_API_KEY:}
-    mymemory-email: ${MYMEMORY_EMAIL:}
   # In-memory limits. Per client address and minute (429 when exceeded); saving
   # a 30-ingredient recipe takes about 90 writes. upstream-per-hour caps all
-  # calls to USDA and MyMemory together.
+  # calls to USDA.
   limits:
     nutrition-per-minute: 60
-    translate-per-minute: 60
     writes-per-minute: 400
     upstream-per-hour: 900
     max-body-bytes: 65536
@@ -94,6 +94,9 @@ management:
   endpoint:
     health:
       show-details: never
+      # The response stays {"status":"UP"}, without probe groups.
+      probes:
+        enabled: false
   info:
     env:
       enabled: true
