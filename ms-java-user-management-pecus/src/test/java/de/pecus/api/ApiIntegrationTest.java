@@ -3,11 +3,13 @@ package de.pecus.api;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,20 +19,21 @@ import java.sql.Timestamp;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * End-to-end tests of the REST API against a real PostgreSQL created from
@@ -43,7 +46,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 class ApiIntegrationTest {
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:15-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:15-alpine")
             .withInitScript("db/schema.sql");
 
     @DynamicPropertySource
@@ -297,7 +300,9 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].ingredientName", contains("PEANUTS", "SALT")))
                 .andExpect(jsonPath("$.data[0].productName", is("PEANUT BUTTER")))
-                .andExpect(jsonPath("$.data[0].evaluationDate").isString());
+                // The web app parses it with "%Y-%m-%dT%H:%M:%S.%f%z".
+                .andExpect(jsonPath("$.data[0].evaluationDate",
+                        matchesPattern("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\+00:00")));
 
         mvc.perform(get("/evaluation/listResult?idProduct=&idIngredient=" + salt))
                 .andExpect(jsonPath("$.data", hasSize(1)))
@@ -334,6 +339,24 @@ class ApiIntegrationTest {
     void healthEndpointIsUp() throws Exception {
         mvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status", is("UP")));
+                .andExpect(content().json("{\"status\":\"UP\"}", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void listsWithoutNameReturnEverything() throws Exception {
+        createProduct("Granola");
+        createIngredient("Oats");
+        mvc.perform(get("/product/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].name", contains("GRANOLA")));
+        mvc.perform(get("/ingredient/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].name", contains("OATS")));
+    }
+
+    @Test
+    void trailingSlashesAreAccepted() throws Exception {
+        mvc.perform(get("/product/list/")).andExpect(status().isOk());
+        mvc.perform(get("/actuator/health/")).andExpect(status().isOk());
     }
 }

@@ -79,9 +79,9 @@ class LimitsTest {
     private final TestClock clock = new TestClock();
 
     private MockMvc limited() {
-        NutritionService service = new NutritionService(new NutritionServiceTest.FakeHttp(), "k", "");
+        NutritionService service = new NutritionService(new NutritionServiceTest.FakeHttp(), "k");
         return MockMvcBuilders.standaloneSetup(new NutritionControllerImpl(service), new Echo())
-                .addInterceptors(new RateLimitInterceptor(2, 2, 3, clock)).build();
+                .addInterceptors(new RateLimitInterceptor(2, 3, clock)).build();
     }
 
     private static MockHttpServletRequestBuilder nutrition(String ip) {
@@ -126,7 +126,7 @@ class LimitsTest {
 
     @Test
     void preflightsAreNeverCounted() throws Exception {
-        RateLimitInterceptor interceptor = new RateLimitInterceptor(0, 0, 0, clock);
+        RateLimitInterceptor interceptor = new RateLimitInterceptor(0, 0, clock);
         assertTrue(interceptor.preHandle(new MockHttpServletRequest("OPTIONS", "/recipe"),
                 new MockHttpServletResponse(), null));
     }
@@ -137,7 +137,7 @@ class LimitsTest {
     void usdaResultsAreCachedForADayIncludingNoMatch() throws Exception {
         NutritionServiceTest.FakeHttp http = new NutritionServiceTest.FakeHttp();
         http.body = SUGAR;
-        NutritionService service = new NutritionService(http, "k", "", 100, clock);
+        NutritionService service = new NutritionService(http, "k", 100, clock);
 
         service.lookupUsda("Sugar");
         assertEquals("SUGAR", service.lookupUsda(" sugar ").get("name"));
@@ -154,12 +154,11 @@ class LimitsTest {
     void upstreamCallsHaveAnHourlyBudgetThatCacheHitsDoNotUse() throws Exception {
         NutritionServiceTest.FakeHttp http = new NutritionServiceTest.FakeHttp();
         http.body = SUGAR;
-        NutritionService service = new NutritionService(http, "k", "", 1, clock);
+        NutritionService service = new NutritionService(http, "k", 1, clock);
 
         service.lookupUsda("sugar");
         service.lookupUsda("sugar");
         assertThrows(UpstreamBudgetException.class, () -> service.lookupUsda("salt"));
-        assertThrows(UpstreamBudgetException.class, () -> service.translate("Salz", "de", "en"));
         assertEquals(1, http.urls.size());
 
         MockMvcBuilders.standaloneSetup(new NutritionControllerImpl(service)).build()
@@ -176,7 +175,7 @@ class LimitsTest {
     void oversizedBodiesAreRefused() throws Exception {
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new Echo()).addFilters(new RequestSizeLimitFilter(10)).build();
         mvc.perform(post("/recipe").content("x".repeat(10))).andExpect(status().isOk());
-        mvc.perform(post("/recipe").content("x".repeat(11))).andExpect(status().isPayloadTooLarge())
+        mvc.perform(post("/recipe").content("x".repeat(11))).andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.detail").isString());
     }
 }

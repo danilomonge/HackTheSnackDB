@@ -2,7 +2,7 @@ package de.pecus.api.entities;
 
 import java.io.Serializable;
 
-import javax.persistence.MappedSuperclass;
+import jakarta.persistence.MappedSuperclass;
 
 /**
  * Clase base para mapeo de entidades

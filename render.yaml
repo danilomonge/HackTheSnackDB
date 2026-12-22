@@ -24,10 +24,8 @@ services:
         sync: false
       - key: CORS_ALLOWED_ORIGINS
         value: https://danilomonge.github.io,http://localhost:*,http://127.0.0.1:*
-      # Nutrition dialog of the web app (/api/nutrition, /api/translate).
+      # Nutrition dialog of the web app (/api/nutrition).
       - key: USDA_API_KEY
-        sync: false
-      - key: MYMEMORY_EMAIL
         sync: false
       # The API pings this URL every 10 minutes so the free instance never spins
       # down (KeepAwakePinger). It is the workspace's only free service, so

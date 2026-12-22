@@ -4,8 +4,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -14,8 +14,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * Per-client limits per minute for the nutrition endpoint, the translation
- * endpoint and all writes. Other reads are not limited. An interceptor rather
+ * Per-client limits per minute for the nutrition endpoint and all writes. Other reads are not limited. An interceptor rather
  * than a filter, so that a 429 still carries the CORS headers.
  */
 public class RateLimitInterceptor implements HandlerInterceptor {
@@ -23,12 +22,10 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     private static final long MINUTE = 60_000;
 
     private final FixedWindowLimiter nutrition;
-    private final FixedWindowLimiter translate;
     private final FixedWindowLimiter writes;
 
-    public RateLimitInterceptor(int nutritionPerMinute, int translatePerMinute, int writesPerMinute, Clock clock) {
+    public RateLimitInterceptor(int nutritionPerMinute, int writesPerMinute, Clock clock) {
         this.nutrition = new FixedWindowLimiter(nutritionPerMinute, MINUTE, clock);
-        this.translate = new FixedWindowLimiter(translatePerMinute, MINUTE, clock);
         this.writes = new FixedWindowLimiter(writesPerMinute, MINUTE, clock);
     }
 
@@ -60,9 +57,6 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         String route = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
         if (route.startsWith("/api/nutrition")) {
             return nutrition;
-        }
-        if (route.startsWith("/api/translate")) {
-            return translate;
         }
         return "GET".equals(method) || "HEAD".equals(method) ? null : writes;
     }
