@@ -23,23 +23,6 @@ public interface SubstanceService {
 	 */
 	ResponseVO<Long> create(RequestVO<CreateSubstanceRequestVO> request);
 
-	/**
-	 * Actualiza un registro 
-	 * 
-	 * @param request Objeto con parametros de entrada 
-	 * 
-	 * @return Id actualizado
-	 */
-	ResponseVO<Long> update(RequestVO<UpdateSubstanceRequestVO> request);
-
-	/**
-	 * Marca un registro como eliminado un registro 
-	 * 
-	 * @param request Objeto con parametros de entrada 
-	 * 
-	 * @return Id eliminado
-	 */
-	ResponseVO<Boolean> delete(RequestVO<DeleteSubstanceRequestVO> request);
 
 	/**
 	 * Consulta un registro

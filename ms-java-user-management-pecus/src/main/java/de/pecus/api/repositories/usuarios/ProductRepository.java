@@ -1,6 +1,7 @@
 package de.pecus.api.repositories.usuarios;
 
 import java.io.Serializable;
+import de.pecus.api.util.SearchText;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,7 +48,7 @@ public interface ProductRepository extends JpaRepository<ProductDO, Serializable
 	@Query(value = " SELECT r" 
 			+ " FROM  ProductDO r"
 			+ " WHERE r.active = true "
-			+ " AND (:name IS NULL OR (TRANSLATE(UPPER(r.name),'áéíóú','aeiou') LIKE %:name%))")
+			+ " AND (:name IS NULL OR (TRANSLATE(UPPER(r.name),'" + SearchText.ACCENTED + "','" + SearchText.PLAIN + "') LIKE %:name%))")
 	Page<ProductDO> findList(@Param("name") String name, 
 			Pageable pageable);
 	

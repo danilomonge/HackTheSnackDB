@@ -10,7 +10,8 @@ services:
     region: oregon
     dockerfilePath: ./Dockerfile
     healthCheckPath: /user-management/actuator/health
-    autoDeploy: true
+    # CI deploys through the deploy hook after the tests pass.
+    autoDeploy: false
     envVars:
       # Supabase -> Project -> Connect -> "Session pooler" (IPv4, port 5432):
       #   jdbc:postgresql://aws-<n>-<region>.pooler.supabase.com:5432/postgres?sslmode=require

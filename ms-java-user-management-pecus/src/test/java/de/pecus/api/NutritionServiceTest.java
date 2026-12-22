@@ -21,22 +21,12 @@ class NutritionServiceTest {
     /** Records requests and answers with a fixed status and body. */
     static class FakeHttp implements UpstreamHttp {
         final List<String> urls = new ArrayList<>();
-        final List<Map<String, String>> headers = new ArrayList<>();
-        final List<String> bodies = new ArrayList<>();
         int status = 200;
         String body = "{}";
 
         @Override
         public Result get(String url) {
             urls.add(url);
-            return new Result(status, body);
-        }
-
-        @Override
-        public Result postJson(String url, Map<String, String> requestHeaders, String json) {
-            urls.add(url);
-            headers.add(requestHeaders);
-            bodies.add(json);
             return new Result(status, body);
         }
     }

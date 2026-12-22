@@ -2,11 +2,15 @@ package de.pecus.api.controllers.impl;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import de.pecus.api.services.nutrition.NutritionService;
+import de.pecus.api.services.nutrition.UpstreamBudgetException;
 import de.pecus.api.services.nutrition.UpstreamException;
 
 /**
@@ -33,6 +38,9 @@ import de.pecus.api.services.nutrition.UpstreamException;
 public class NutritionControllerImpl {
 
     private static final int MAX_INGREDIENT_LENGTH = 200;
+    /** MyMemory takes 500 characters; the rest is room for the German context prefix. */
+    private static final int MAX_TEXT_LENGTH = 450;
+    private static final Set<String> LANGUAGES = Set.of("de", "en");
 
     private final NutritionService nutritionService;
 
@@ -72,12 +80,26 @@ public class NutritionControllerImpl {
         }
         String source = request.get("source_lang") instanceof String ? (String) request.get("source_lang") : "DE";
         String target = request.get("target_lang") instanceof String ? (String) request.get("target_lang") : "EN";
+        if (((String) text).length() > MAX_TEXT_LENGTH) {
+            return detail(HttpStatus.BAD_REQUEST, "text may have at most " + MAX_TEXT_LENGTH + " characters");
+        }
+        if (!LANGUAGES.contains(source.trim().toLowerCase(Locale.ROOT))
+                || !LANGUAGES.contains(target.trim().toLowerCase(Locale.ROOT))) {
+            return detail(HttpStatus.BAD_REQUEST, "source_lang and target_lang must be DE or EN");
+        }
         try {
             return ResponseEntity.ok(Collections.singletonMap("text",
                     nutritionService.translate((String) text, source, target)));
         } catch (UpstreamException e) {
             return detail(HttpStatus.BAD_GATEWAY, e.getMessage());
         }
+    }
+
+    @ExceptionHandler(UpstreamBudgetException.class)
+    public ResponseEntity<Map<String, Object>> upstreamBudgetSpent(UpstreamBudgetException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
+                .body(Collections.singletonMap("detail", e.getMessage()));
     }
 
     private static ResponseEntity<Map<String, Object>> detail(HttpStatus status, String message) {

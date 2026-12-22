@@ -6,7 +6,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
@@ -26,15 +25,6 @@ public class JdkUpstreamHttp implements UpstreamHttp {
         return send(HttpRequest.newBuilder(URI.create(url)).timeout(TIMEOUT).GET().build());
     }
 
-    @Override
-    public Result postJson(String url, Map<String, String> headers, String json) throws IOException {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                .timeout(TIMEOUT)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json));
-        headers.forEach(builder::header);
-        return send(builder.build());
-    }
 
     private Result send(HttpRequest request) throws IOException {
         try {

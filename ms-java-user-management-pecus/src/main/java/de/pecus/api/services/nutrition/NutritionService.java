@@ -3,6 +3,8 @@ package de.pecus.api.services.nutrition;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -13,6 +15,8 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import de.pecus.api.limits.FixedWindowLimiter;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,6 +44,10 @@ public class NutritionService {
     static final int TRANSLATION_CACHE_SIZE = 1000;
     /** How many USDA search hits are checked for an exact name match. */
     static final int USDA_PAGE_SIZE = 25;
+    static final int USDA_CACHE_SIZE = 1000;
+    static final Duration USDA_CACHE_TTL = Duration.ofHours(24);
+    /** USDA allows 1,000 requests an hour per key; stay below that. */
+    static final int DEFAULT_UPSTREAM_PER_HOUR = 900;
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -56,10 +64,46 @@ public class NutritionService {
                 }
             });
 
+    private final Clock clock;
+    private final FixedWindowLimiter upstreamBudget;
+
+    /** A cached USDA answer; {@code data} is null when there was no match. */
+    private static final class Cached {
+        private final Map<String, Object> data;
+        private final long expires;
+
+        private Cached(Map<String, Object> data, long expires) {
+            this.data = data;
+            this.expires = expires;
+        }
+    }
+
+    private final Map<String, Cached> usdaCache = Collections.synchronizedMap(
+            new LinkedHashMap<String, Cached>(16, 0.75f, true) {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Cached> eldest) {
+                    return size() > USDA_CACHE_SIZE;
+                }
+            });
+
+    public NutritionService(UpstreamHttp http, String usdaApiKey, String myMemoryEmail) {
+        this(http, usdaApiKey, myMemoryEmail, DEFAULT_UPSTREAM_PER_HOUR, Clock.systemUTC());
+    }
+
     @Autowired
     public NutritionService(UpstreamHttp http,
                             @Value("${app.nutrition.usda-api-key:}") String usdaApiKey,
-                            @Value("${app.nutrition.mymemory-email:}") String myMemoryEmail) {
+                            @Value("${app.nutrition.mymemory-email:}") String myMemoryEmail,
+                            @Value("${app.limits.upstream-per-hour:900}") int upstreamPerHour) {
+        this(http, usdaApiKey, myMemoryEmail, upstreamPerHour, Clock.systemUTC());
+    }
+
+    public NutritionService(UpstreamHttp http, String usdaApiKey, String myMemoryEmail,
+                            int upstreamPerHour, Clock clock) {
+        this.clock = clock;
+        this.upstreamBudget = new FixedWindowLimiter(upstreamPerHour, Duration.ofHours(1).toMillis(), clock);
         this.http = http;
         this.usdaApiKey = usdaApiKey == null ? "" : usdaApiKey.trim();
         this.myMemoryEmail = myMemoryEmail == null ? "" : myMemoryEmail.trim();
@@ -85,6 +129,16 @@ public class NutritionService {
             return null;
         }
 
+        Cached cached = usdaCache.get(searched);
+        if (cached != null && clock.millis() < cached.expires) {
+            return cached.data;
+        }
+        Map<String, Object> data = searchUsda(query, searched);
+        usdaCache.put(searched, new Cached(data, clock.millis() + USDA_CACHE_TTL.toMillis()));
+        return data;
+    }
+
+    private Map<String, Object> searchUsda(String query, String searched) throws UpstreamException {
         String url = USDA_SEARCH_URL
                 + "?query=" + encode(query)
                 + "&api_key=" + encode(usdaApiKey)
@@ -163,7 +217,11 @@ public class NutritionService {
         UpstreamHttp.Result run() throws IOException;
     }
 
-    private static JsonNode request(String service, Call call) throws UpstreamException {
+    private JsonNode request(String service, Call call) throws UpstreamException {
+        long retryAfter = upstreamBudget.tryAcquire("upstream");
+        if (retryAfter > 0) {
+            throw new UpstreamBudgetException(retryAfter);
+        }
         UpstreamHttp.Result result;
         try {
             result = call.run();

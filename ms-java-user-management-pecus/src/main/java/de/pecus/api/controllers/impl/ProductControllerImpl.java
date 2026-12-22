@@ -3,15 +3,15 @@ package de.pecus.api.controllers.impl;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import de.pecus.api.exception.InvalidRequestException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,12 +28,10 @@ import de.pecus.api.util.ResponseUtil;
 import de.pecus.api.vo.RequestVO;
 import de.pecus.api.vo.ResponseVO;
 import de.pecus.api.vo.product.CreateProductRequestVO;
-import de.pecus.api.vo.product.DeleteProductRequestVO;
 import de.pecus.api.vo.product.FindDetailProductRequestVO;
 import de.pecus.api.vo.product.FindDetailProductResponseVO;
 import de.pecus.api.vo.product.FindListProductRequestVO;
 import de.pecus.api.vo.product.FindListProductResponseVO;
-import de.pecus.api.vo.product.UpdateProductRequestVO;
 
 /**
  * Clase de controlador para servicio Rest de Product
@@ -72,6 +70,8 @@ public class ProductControllerImpl implements ProductController {
 
 				response  = ProductServicesResponseBuilder.buildCreateOrUpdateResponse(serviceResponse);
 
+			} catch (DataIntegrityViolationException | InvalidRequestException e) {
+				throw e;
 			} catch (Exception exception) {
 				// Excepcion controlada
 				ResponseVO<Long> exceptionResponse = ResponseUtil.getErrorResponse(exception);
@@ -80,77 +80,7 @@ public class ProductControllerImpl implements ProductController {
 			return response;
 			
 	}
-	
-	/**
-	 * Operation: Operation: update, Method: POST Actualiza un registro en la BB.DD.
-	 * @param headers		Arreglo de objetos de tipo llave valor para almacenar los headers
-	 * @param id 			Identificador del registro a actualizar
-	 * @param body 			Cuerpo de la peticion con la informacion del regsitro que se desean insertar
-	 * @return 				Ojeto con el cuerpo de respuesta (ong con el id del registro actualizado) y le codigo de respuesta http corrspondiente a la operacion
-	 */
-	@Override
-	@PutMapping(value = "/product/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<ResponseVO<Long>> updateProduct(@RequestHeader Map<String, String> headers, 
-			@PathVariable(name = "id", required = false) Long id, 
-			@RequestBody UpdateProductRequestVO body) {
-		
-		
-			// Declaracion de variable
-			ResponseEntity<ResponseVO<Long>> response = null;
 
-			body.setId(id);
-
-			// Generamos el objeto requestVO
-			RequestVO<UpdateProductRequestVO> requestVO = RequestVOUtil.setNewRequestVO(headers,body);
-			
-			try {
-				// Invocar al servicio
-				ResponseVO<Long> serviceResponse = productService.update(requestVO);
-
-				response = ProductServicesResponseBuilder.buildCreateOrUpdateResponse(serviceResponse);
-
-			} catch (Exception exception) {
-				// Excepcion controlada
-				ResponseVO<Long> exceptionResponse = ResponseUtil.getErrorResponse(exception);
-				response = ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(exceptionResponse);
-			}
-			return response;
-			
-	}
-	
-	/**
-	 * Operation: delete, Method: DELETE Elimina un registro en la BB.DD.
-	 * 
-	 * @param headers		Arreglo de objetos de tipo llave valor para almacenar los headers
-	 * @param id 			Identificador del registro a actualizar
-	 * @return 				Objeto con el resultado del borrado
-	 */
-	@Override
-	@DeleteMapping(value = "/product/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<ResponseVO<Boolean>> deleteProduct(@RequestHeader Map<String, String> headers,
-			@PathVariable("id") Long id) {
-		// Declaracion de variables
-		ResponseEntity<ResponseVO<Boolean>> response = null;
-		
-		// Generamos el objeto requestVO
-		DeleteProductRequestVO deleteProductRequestVO = new DeleteProductRequestVO();
-		deleteProductRequestVO.setId(id);
-		RequestVO<DeleteProductRequestVO> requestVO = RequestVOUtil.setNewRequestVO(headers,deleteProductRequestVO);
-		
-
-		try {
-			
-			ResponseVO<Boolean> serviceResponse = productService.delete(requestVO);
-
-			response = ProductServicesResponseBuilder.buildDeleteResponse(serviceResponse);
-
-		} catch (Exception exception) {
-			// Excepcion no controlada
-			ResponseVO<Boolean> exceptionResponse = ResponseUtil.getErrorResponse(exception);
-			response = ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(exceptionResponse);
-		}
-		return response;
-	}
 
 	/**
 	 * Operation: findEventDetail, Method: Busca el detalle de un registro en la base de datos.
@@ -182,6 +112,8 @@ public class ProductControllerImpl implements ProductController {
 			
 			response = ProductServicesResponseBuilder.buildFindDetailResponse(serviceResponse);
 
+		} catch (DataIntegrityViolationException | InvalidRequestException e) {
+			throw e;
 		} catch (Exception exception) {
 			// Excepcion no controlada
 			ResponseVO<FindDetailProductResponseVO> exceptionResponse = ResponseUtil.getErrorResponse(exception);
@@ -224,6 +156,8 @@ public class ProductControllerImpl implements ProductController {
 			ResponseVO<List<FindListProductResponseVO>> serviceResponse = productService.findList(requestVO);
 			response = ProductServicesResponseBuilder.buildFindListProductResponse(serviceResponse);
 
+		} catch (DataIntegrityViolationException | InvalidRequestException e) {
+			throw e;
 		} catch (Exception exception) {
 			// Excepcion no controlada
 			ResponseVO<List<FindListProductResponseVO>> exceptionResponse = ResponseUtil

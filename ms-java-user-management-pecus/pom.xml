@@ -26,6 +26,9 @@
 	<properties>
 		<java.version>17</java.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- Newer patch releases than the Boot 2.7.18 BOM manages (security fixes). -->
+		<tomcat.version>9.0.125</tomcat.version>
+		<postgresql.version>42.7.15</postgresql.version>
 		<springdoc.version>1.8.0</springdoc.version>
 		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
@@ -85,11 +88,6 @@
 		<dependency>
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-lang3</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>com.nimbusds</groupId>
-			<artifactId>nimbus-jose-jwt</artifactId>
-			<version>9.37.3</version>
 		</dependency>
 
 		<!-- Tests: MockMvc against a real PostgreSQL started by Testcontainers -->

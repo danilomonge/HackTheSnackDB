@@ -27,7 +27,8 @@ ENV PORT=8087
 EXPOSE 8087
 
 # Tuned for small instances (Render free: 512 MB RAM, shared CPU):
-# heap capped at 70 % of the container, serial GC, and C1-only JIT for a faster cold start.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k"
+# heap capped at 55 % of the container (metaspace, code cache and thread stacks
+# need the rest), serial GC, and C1-only JIT for a faster cold start.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=55 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k"
 
 CMD ["java", "-jar", "app.jar"]

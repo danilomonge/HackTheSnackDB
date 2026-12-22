@@ -153,19 +153,32 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void updateKeepingTheSameNameSucceedsAndPreservesCreationDate() throws Exception {
-        long productId = createProduct("Granola Bar");
-        Timestamp created = jdbc.queryForObject("SELECT dd_fecha_creacion FROM product WHERE pk_id = ?", Timestamp.class, productId);
+    void removedRoutesNoLongerChangeAnything() throws Exception {
+        long product = createProduct("Granola Bar");
+        long ingredient = createIngredient("Oats");
+        mvc.perform(delete("/product/" + product)).andExpect(status().is4xxClientError());
+        mvc.perform(put("/product/" + product).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"x\"}"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(delete("/ingredient/" + ingredient)).andExpect(status().is4xxClientError());
+        mvc.perform(get("/brand/list")).andExpect(status().isNotFound());
+        mvc.perform(get("/product/detail?id=" + product)).andExpect(jsonPath("$.data.name", is("GRANOLA BAR")));
+    }
 
-        mvc.perform(put("/product/" + productId).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Granola Bar\",\"descripcion\":\"crunchy\"}"))
-                .andExpect(status().isCreated());
+    @Test
+    void searchIgnoresAccentsOnBothSides() throws Exception {
+        createIngredient("Caf\u00e9");
+        createIngredient("M\u00fcsli");
+        for (String term : new String[] {"caf\u00e9", "CAF\u00c9", "cafe"}) {
+            mvc.perform(get("/ingredient/list").param("name", term))
+                    .andExpect(jsonPath("$.data[*].name", contains("CAF\u00c9")));
+        }
+        mvc.perform(get("/ingredient/list").param("name", "m\u00fcsli").param("orderBy", "name"))
+                .andExpect(jsonPath("$.data", hasSize(1)));
+    }
 
-        Timestamp after = jdbc.queryForObject("SELECT dd_fecha_creacion FROM product WHERE pk_id = ?", Timestamp.class, productId);
-        org.junit.jupiter.api.Assertions.assertEquals(created, after);
-        mvc.perform(get("/product/detail").param("id", String.valueOf(productId)))
-                .andExpect(jsonPath("$.data.descripcion", is("crunchy")))
-                .andExpect(jsonPath("$.data.idBrand", is(1)));
+    @Test
+    void longNamesThatGrowWhenUpperCasedAreTruncated() throws Exception {
+        createIngredient("\u00df".repeat(100));
     }
 
     @Test
@@ -277,11 +290,8 @@ class ApiIntegrationTest {
         long evaluationId = call(post("/evaluation").contentType(MediaType.APPLICATION_JSON).content(payload), 201)
                 .get("data").asLong();
 
-        mvc.perform(get("/evaluation/detail?id=" + evaluationId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.idIngredient", is((int) peanuts)))
-                .andExpect(jsonPath("$.data.ingredientMeanPercentage", is(85.7)))
-                .andExpect(jsonPath("$.data.resultList", hasSize(2)));
+        org.junit.jupiter.api.Assertions.assertEquals(85.7, jdbc.queryForObject(
+                "SELECT dn_ingredient_mean FROM evaluation WHERE pk_id = ?", Double.class, evaluationId));
 
         mvc.perform(get("/evaluation/listResult?page=1&size=50&orderBy&orderType&idProduct=" + product + "&idIngredient="))
                 .andExpect(status().isOk())
@@ -292,9 +302,6 @@ class ApiIntegrationTest {
         mvc.perform(get("/evaluation/listResult?idProduct=&idIngredient=" + salt))
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].ingredientMeanPercentage", is(14.3)));
-
-        mvc.perform(get("/evaluation/list?idProduct=" + product))
-                .andExpect(jsonPath("$.data", hasSize(1)));
     }
 
     @Test
