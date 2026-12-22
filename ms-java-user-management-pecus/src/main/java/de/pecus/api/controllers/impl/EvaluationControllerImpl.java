@@ -6,7 +6,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.io.Serializable;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -27,6 +32,10 @@ import de.pecus.api.entities.EvaluationDO;
 import de.pecus.api.entities.ResultItemDO;
 import de.pecus.api.repositories.usuarios.EvaluationRepository;
 import de.pecus.api.repositories.usuarios.ResultItemRepository;
+import de.pecus.api.repositories.usuarios.RecipeRepository;
+import de.pecus.api.repositories.usuarios.SubstanceRepository;
+import de.pecus.api.entities.RecipeDO;
+import de.pecus.api.entities.SubstanceDO;
 import de.pecus.api.util.NameLookup;
 import de.pecus.api.util.ResponseUtil;
 import de.pecus.api.util.ServiceUtil;
@@ -58,6 +67,9 @@ import de.pecus.api.vo.ResponseVO;
 @RequestMapping("/evaluation")
 public class EvaluationControllerImpl {
 
+    /** Far above the longest ingredient list on a label. */
+    static final int MAX_RESULT_ITEMS = 100;
+
     private static final DateTimeFormatter ISO_FMT =
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'+00:00'").withZone(ZoneOffset.UTC);
 
@@ -69,6 +81,12 @@ public class EvaluationControllerImpl {
 
     @Autowired
     private NameLookup nameLookup;
+
+    @Autowired
+    private RecipeRepository recipeRepository;
+
+    @Autowired
+    private SubstanceRepository substanceRepository;
 
     /**
      * Creates an evaluation together with all its result items in one transaction.
@@ -86,18 +104,20 @@ public class EvaluationControllerImpl {
                 return error(HttpStatus.BAD_REQUEST, "REQUIRED_PARAMETERS_ERROR",
                         "idProduct and a non-empty resultList are required");
             }
+            if (((List<?>) body.get("resultList")).size() > MAX_RESULT_ITEMS) {
+                return error(HttpStatus.BAD_REQUEST, "INVALID_PARAMETERS_ERROR",
+                        "resultList may have at most " + MAX_RESULT_ITEMS + " items");
+            }
+            if (!hasValidPercentages(body) || !resultList.stream().allMatch(EvaluationControllerImpl::hasValidPercentages)) {
+                return error(HttpStatus.BAD_REQUEST, "INVALID_PARAMETERS_ERROR",
+                        "Mean and std percentages must be numbers from 0 to 100");
+            }
             if (!nameLookup.productExists(idProduct)) {
                 return error(HttpStatus.BAD_REQUEST, "NOT_FOUND_ERROR", "Unknown product id " + idProduct);
             }
-            for (Map<String, Object> item : resultList) {
-                Long ingredientId = toLong(item.get("ingredientId"));
-                if (toLong(item.get("recipeId")) == null || ingredientId == null) {
-                    return error(HttpStatus.BAD_REQUEST, "REQUIRED_PARAMETERS_ERROR",
-                            "Every result item needs recipeId and ingredientId");
-                }
-                if (!nameLookup.ingredientExists(ingredientId)) {
-                    return error(HttpStatus.BAD_REQUEST, "NOT_FOUND_ERROR", "Unknown ingredient id " + ingredientId);
-                }
+            ResponseEntity<ResponseVO<Long>> invalidReference = checkReferences(idProduct, body, resultList);
+            if (invalidReference != null) {
+                return invalidReference;
             }
 
             Map<String, Object> first = resultList.get(0);
@@ -142,49 +162,6 @@ public class EvaluationControllerImpl {
     }
 
     /** Active evaluations of a product, oldest first. */
-    @Transactional(readOnly = true)
-    @GetMapping(value = "/list", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseVO<List<Map<String, Object>>>> listEvaluations(
-            @RequestParam(value = "idProduct", required = false) Long idProduct) {
-        ResponseVO<List<Map<String, Object>>> response = new ResponseVO<>();
-        try {
-            List<EvaluationDO> evaluations = idProduct == null
-                    ? Collections.emptyList()
-                    : evaluationRepository.findByProductId(idProduct);
-            List<Map<String, Object>> result = new ArrayList<>();
-            for (EvaluationDO e : evaluations) {
-                result.add(evaluationToMap(e));
-            }
-            response.setSuccess(true);
-            response.setData(result);
-            response.setTotalRows((long) result.size());
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ResponseUtil.getErrorResponse(e));
-        }
-    }
-
-    /** One evaluation by id, including its result items. */
-    @Transactional(readOnly = true)
-    @GetMapping(value = "/detail", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ResponseVO<Map<String, Object>>> detailEvaluation(@RequestParam("id") Long id) {
-        try {
-            EvaluationDO evaluation = evaluationRepository.findById(id);
-            if (evaluation == null) {
-                return error(HttpStatus.NOT_FOUND, "NOT_FOUND_ERROR", "Evaluation " + id + " not found");
-            }
-            Map<String, Object> data = evaluationToMap(evaluation);
-            data.put("resultList", enrich(resultItemRepository.findByEvaluationId(id)));
-
-            ResponseVO<Map<String, Object>> response = new ResponseVO<>();
-            response.setSuccess(true);
-            response.setData(data);
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ResponseUtil.getErrorResponse(e));
-        }
-    }
-
     /**
      * Result items filtered by product, by ingredient, or by both, in the order
      * they were saved. Each item also carries ingredientName, productName and
@@ -219,6 +196,69 @@ public class EvaluationControllerImpl {
 
     // --- helpers ---
 
+    /** Every recipe must be an active association of this product with the item's ingredient. */
+    private ResponseEntity<ResponseVO<Long>> checkReferences(Long idProduct, Map<String, Object> body,
+            List<Map<String, Object>> resultList) {
+        Set<Long> recipeIds = new LinkedHashSet<>();
+        Set<Long> ingredientIds = new LinkedHashSet<>();
+        for (Map<String, Object> item : resultList) {
+            Long recipeId = toLong(item.get("recipeId"));
+            Long ingredientId = toLong(item.get("ingredientId"));
+            if (recipeId == null || ingredientId == null) {
+                return error(HttpStatus.BAD_REQUEST, "REQUIRED_PARAMETERS_ERROR",
+                        "Every result item needs recipeId and ingredientId");
+            }
+            recipeIds.add(recipeId);
+            ingredientIds.add(ingredientId);
+        }
+
+        Map<Long, RecipeDO> recipes = new HashMap<>();
+        for (RecipeDO recipe : recipeRepository.findAllById(new ArrayList<Serializable>(recipeIds))) {
+            if (Boolean.TRUE.equals(recipe.getActive()) && idProduct.equals(recipe.getProductId())) {
+                recipes.put(recipe.getId(), recipe);
+            }
+        }
+        Set<Long> ingredients = new HashSet<>();
+        for (SubstanceDO substance : substanceRepository.findAllById(new ArrayList<Serializable>(ingredientIds))) {
+            if (Boolean.TRUE.equals(substance.getActive())) {
+                ingredients.add(substance.getId());
+            }
+        }
+
+        for (Map<String, Object> item : resultList) {
+            Long ingredientId = toLong(item.get("ingredientId"));
+            RecipeDO recipe = recipes.get(toLong(item.get("recipeId")));
+            if (!ingredients.contains(ingredientId)) {
+                return error(HttpStatus.BAD_REQUEST, "NOT_FOUND_ERROR", "Unknown ingredient id " + ingredientId);
+            }
+            if (recipe == null || !ingredientId.equals(recipe.getSubstanceId())) {
+                return error(HttpStatus.BAD_REQUEST, "NOT_FOUND_ERROR",
+                        "recipeId " + item.get("recipeId") + " does not link this product and ingredient");
+            }
+        }
+
+        // The optional top-level references mirror one of the items.
+        if ((body.get("idRecipe") != null && !recipeIds.contains(toLong(body.get("idRecipe"))))
+                || (body.get("idIngredient") != null && !ingredientIds.contains(toLong(body.get("idIngredient"))))) {
+            return error(HttpStatus.BAD_REQUEST, "NOT_FOUND_ERROR", "idRecipe / idIngredient are not in resultList");
+        }
+        return null;
+    }
+
+    private static boolean hasValidPercentages(Map<String, Object> values) {
+        for (String key : new String[] {"ingredientMeanPercentage", "ingredientStdPercentage"}) {
+            Object raw = values.get(key);
+            if (raw != null) {
+                Double number = toDouble(raw);
+                // Written so that NaN fails as well.
+                if (number == null || !(number >= 0 && number <= 100)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** Converts result items to maps and adds names and the evaluation date (2 queries in total). */
     private List<Map<String, Object>> enrich(List<ResultItemDO> items) {
         Map<Long, String> ingredientNames = nameLookup.ingredientNames(
@@ -236,19 +276,6 @@ public class EvaluationControllerImpl {
             result.add(m);
         }
         return result;
-    }
-
-    private static Map<String, Object> evaluationToMap(EvaluationDO e) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", e.getId());
-        m.put("idProduct", e.getProductId());
-        m.put("idIngredient", e.getSubstanceId());
-        m.put("idRecipe", e.getRecipeId());
-        m.put("ingredientMeanPercentage", e.getIngredientMeanPercentage());
-        m.put("ingredientStdPercentage", e.getIngredientStdPercentage());
-        m.put("evaluationDate", e.getCreationDate() != null
-            ? ISO_FMT.format(e.getCreationDate().toInstant()) : null);
-        return m;
     }
 
     private static Map<String, Object> resultItemToMap(ResultItemDO ri) {

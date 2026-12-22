@@ -19,7 +19,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * Keeps the free Render instance awake during the day.
+ * Keeps the free Render instance awake.
  *
  * Render's free plan stops a web service after 15 minutes without inbound
  * traffic, and the next request then waits about a minute for the JVM to
@@ -28,9 +28,10 @@ import org.springframework.scheduling.annotation.Scheduled;
  * through Render's edge, so it counts as traffic.
  *
  * It only pings between {@code from-hour} and {@code until-hour} in
- * {@code zone} (06:00-23:00 Europe/Berlin by default). At night it stays quiet
- * and the instance sleeps, which keeps the usage at about 17 hours a day,
- * inside Render's 750 free instance hours per month.
+ * {@code zone}. Production sets 0-24 (render.yaml): the API is the workspace's
+ * only free service, so running all month (at most 744 hours) fits Render's 750
+ * free instance hours. The default window, 06:00-23:00 Europe/Berlin, lets the
+ * instance sleep at night for setups with less headroom.
  *
  * Disabled when {@code KEEP_AWAKE_URL} is empty (local runs, tests).
  */

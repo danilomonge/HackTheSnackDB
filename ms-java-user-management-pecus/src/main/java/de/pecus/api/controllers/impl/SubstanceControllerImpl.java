@@ -3,15 +3,15 @@ package de.pecus.api.controllers.impl;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import de.pecus.api.exception.InvalidRequestException;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,12 +26,10 @@ import de.pecus.api.util.SubstanceServicesResponseBuilder;
 import de.pecus.api.vo.RequestVO;
 import de.pecus.api.vo.ResponseVO;
 import de.pecus.api.vo.substance.CreateSubstanceRequestVO;
-import de.pecus.api.vo.substance.DeleteSubstanceRequestVO;
 import de.pecus.api.vo.substance.FindDetailSubstanceRequestVO;
 import de.pecus.api.vo.substance.FindDetailSubstanceResponseVO;
 import de.pecus.api.vo.substance.FindListSubstanceRequestVO;
 import de.pecus.api.vo.substance.FindListSubstanceResponseVO;
-import de.pecus.api.vo.substance.UpdateSubstanceRequestVO;
 
 /**
  * Clase de controlador para servicio Rest de Substance.
@@ -69,6 +67,8 @@ public class SubstanceControllerImpl implements SubstanceController {
 
 				response  = SubstanceServicesResponseBuilder.buildCreateOrUpdateResponse(serviceResponse);
 
+			} catch (DataIntegrityViolationException | InvalidRequestException e) {
+				throw e;
 			} catch (Exception exception) {
 				// Excepcion controlada
 				ResponseVO<Long> exceptionResponse = ResponseUtil.getErrorResponse(exception);
@@ -77,73 +77,7 @@ public class SubstanceControllerImpl implements SubstanceController {
 			return response;
 			
 	}
-	
-	/**
-	 * Operation: update, Method: PUT
-	 * Actualiza un registro en la BB.DD.
-	 * Disponible en /substance/{id} y /ingredient/{id}
-	 */
-	@Override
-	@PutMapping(value = {"/substance/{id}", "/ingredient/{id}"}, produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<ResponseVO<Long>> updateSubstance(@RequestHeader Map<String, String> headers, 
-			@PathVariable(name = "id", required = false) Long id, 
-			@RequestBody UpdateSubstanceRequestVO body) {
-		
-		
-			// Declaracion de variable
-			ResponseEntity<ResponseVO<Long>> response = null;
 
-			body.setId(id);
-
-			// Generamos el objeto requestVO
-			RequestVO<UpdateSubstanceRequestVO> requestVO = RequestVOUtil.setNewRequestVO(headers,body);
-			
-			try {
-				// Invocar al servicio
-				ResponseVO<Long> serviceResponse = substanceService.update(requestVO);
-
-				response = SubstanceServicesResponseBuilder.buildCreateOrUpdateResponse(serviceResponse);
-
-			} catch (Exception exception) {
-				// Excepcion controlada
-				ResponseVO<Long> exceptionResponse = ResponseUtil.getErrorResponse(exception);
-				response = ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(exceptionResponse);
-			}
-			return response;
-			
-	}
-	
-	/**
-	 * Operation: delete, Method: DELETE
-	 * Elimina un registro en la BB.DD.
-	 * Disponible en /substance/{id} y /ingredient/{id}
-	 */
-	@Override
-	@DeleteMapping(value = {"/substance/{id}", "/ingredient/{id}"}, produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<ResponseVO<Boolean>> deleteSubstance(@RequestHeader Map<String, String> headers,
-			@PathVariable("id") Long id) {
-		// Declaracion de variables
-		ResponseEntity<ResponseVO<Boolean>> response = null;
-		
-		// Generamos el objeto requestVO
-		DeleteSubstanceRequestVO deleteSubstanceRequestVO = new DeleteSubstanceRequestVO();
-		deleteSubstanceRequestVO.setId(id);
-		RequestVO<DeleteSubstanceRequestVO> requestVO = RequestVOUtil.setNewRequestVO(headers,deleteSubstanceRequestVO);
-		
-
-		try {
-			
-			ResponseVO<Boolean> serviceResponse = substanceService.delete(requestVO);
-
-			response = SubstanceServicesResponseBuilder.buildDeleteResponse(serviceResponse);
-
-		} catch (Exception exception) {
-			// Excepcion no controlada
-			ResponseVO<Boolean> exceptionResponse = ResponseUtil.getErrorResponse(exception);
-			response = ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(exceptionResponse);
-		}
-		return response;
-	}
 
 	/**
 	 * Operation: findDetail, Method: GET
@@ -173,6 +107,8 @@ public class SubstanceControllerImpl implements SubstanceController {
 			
 			response = SubstanceServicesResponseBuilder.buildFindDetailResponse(serviceResponse);
 
+		} catch (DataIntegrityViolationException | InvalidRequestException e) {
+			throw e;
 		} catch (Exception exception) {
 			// Excepcion no controlada
 			ResponseVO<FindDetailSubstanceResponseVO> exceptionResponse = ResponseUtil.getErrorResponse(exception);
@@ -208,6 +144,8 @@ public class SubstanceControllerImpl implements SubstanceController {
 			ResponseVO<List<FindListSubstanceResponseVO>> serviceResponse = substanceService.findList(requestVO);
 			response = SubstanceServicesResponseBuilder.buildFindListSubstanceResponse(serviceResponse);
 
+		} catch (DataIntegrityViolationException | InvalidRequestException e) {
+			throw e;
 		} catch (Exception exception) {
 			// Excepcion no controlada
 			ResponseVO<List<FindListSubstanceResponseVO>> exceptionResponse = ResponseUtil

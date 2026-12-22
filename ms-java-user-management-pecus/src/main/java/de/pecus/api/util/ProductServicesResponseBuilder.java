@@ -45,32 +45,6 @@ public class ProductServicesResponseBuilder {
 	}
 
 
-	/**
-	 * Método para analizar la respuesta del servicio y transformarla a la respuesta
-	 * del protocolo de salida
-	 * 
-	 */
-	public static final ResponseEntity<ResponseVO<Boolean>> buildDeleteResponse(ResponseVO<Boolean> serviceResponse) {
-
-		ResponseEntity<ResponseVO<Boolean>> response = null;
-
-		if (ValidatorUtil.isSuccessfulResponse(serviceResponse)) {
-			response = ResponseEntity.status(HttpStatus.NO_CONTENT).body(serviceResponse);
-		} else {
-			for (ResponseErrorVO responseErrorVO : serviceResponse.getErrors()) {
-				if (responseErrorVO.getKey().equals(GeneralBusinessErrors.REQUIRED_PARAMETERS_ERROR)
-						|| responseErrorVO.getKey().equals(FuncionesBusinessError.REQUIRED_ID_ERROR)) {
-					response = ResponseEntity.status(HttpStatus.BAD_REQUEST).body(serviceResponse);
-					break;
-				} else {
-					response = ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(serviceResponse);
-					break;
-				}
-			}
-		}
-		return response;
-	}
-
 	
 
 	/**

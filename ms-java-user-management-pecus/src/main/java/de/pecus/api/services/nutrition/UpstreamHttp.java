@@ -1,7 +1,6 @@
 package de.pecus.api.services.nutrition;
 
 import java.io.IOException;
-import java.util.Map;
 
 /** Minimal HTTP access to the USDA and translation APIs (replaceable in tests). */
 public interface UpstreamHttp {
@@ -22,5 +21,4 @@ public interface UpstreamHttp {
 
     Result get(String url) throws IOException;
 
-    Result postJson(String url, Map<String, String> headers, String json) throws IOException;
 }

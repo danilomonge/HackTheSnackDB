@@ -1,9 +1,10 @@
 # Backup wake-up for the free-tier services:
-#  * The API keeps itself awake from 06:00 to 23:00 (Europe/Berlin) by pinging
-#    its own URL (KeepAwakePinger, env KEEP_AWAKE_URL). This hourly run wakes it
-#    in the morning (or after a restart) so that loop starts without waiting
-#    for the first visitor. GitHub runs frequent schedules unreliably, which is
-#    why the API does not depend on this workflow for the 10-minute pings.
+#  * The API keeps itself awake around the clock by pinging its own URL
+#    (KeepAwakePinger; render.yaml sets the window to 0-24). This hourly run,
+#    05:07-21:07 UTC, wakes it after a restart so that loop starts without
+#    waiting for the first visitor. GitHub runs frequent schedules unreliably,
+#    which is why the API does not depend on this workflow for the 10-minute
+#    pings.
 #  * Every run also queries the database, so the free Supabase project is never
 #    paused (it pauses after 7 days without activity).
 # The last step re-enables this workflow so GitHub does not suspend the

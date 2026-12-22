@@ -5,12 +5,10 @@ import java.util.List;
 import de.pecus.api.vo.RequestVO;
 import de.pecus.api.vo.ResponseVO;
 import de.pecus.api.vo.product.CreateProductRequestVO;
-import de.pecus.api.vo.product.DeleteProductRequestVO;
 import de.pecus.api.vo.product.FindDetailProductRequestVO;
 import de.pecus.api.vo.product.FindDetailProductResponseVO;
 import de.pecus.api.vo.product.FindListProductRequestVO;
 import de.pecus.api.vo.product.FindListProductResponseVO;
-import de.pecus.api.vo.product.UpdateProductRequestVO;
 
 /**
  * Clase de logica de negocio para administracion de Productes
@@ -29,23 +27,6 @@ public interface ProductService {
 	 */
 	ResponseVO<Long> create (RequestVO<CreateProductRequestVO> request);
 
-	/**
-	 * Actualiza un registro 
-	 * 
-	 * @param request Objeto con parametros de entrada 
-	 * 
-	 * @return Id actualizado
-	 */
-	ResponseVO<Long> update(RequestVO<UpdateProductRequestVO> request);
-
-	/**
-	 * Marca un registro como eliminado un registro 
-	 * 
-	 * @param request Objeto con parametros de entrada 
-	 * 
-	 * @return Id eliminado
-	 */
-	ResponseVO<Boolean> delete(RequestVO<DeleteProductRequestVO> request);
 
 	/**
 	 * Consulta un registro

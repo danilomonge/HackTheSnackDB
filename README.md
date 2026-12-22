@@ -56,7 +56,7 @@ HackTheSnackDB/
         ├── main/resources/
         │   ├── application.yml   # configuration (all env-driven)
         │   └── db/schema.sql     # database schema + default rows
-        └── test/java/…           # API integration tests (Testcontainers)
+        └── test/java/…           # unit tests and API integration tests (Testcontainers)
 ```
 
 ---
@@ -69,25 +69,24 @@ Base URL: `…/user-management`. Every response has the shape
 { "success": true, "errors": [], "data": …, "totalRows": 1 }
 ```
 
-Errors return `success: false` and a list of `{ "code", "key", "message" }`, with status 400 (validation, duplicate, unknown id), 404 (not found) or 500.
+Errors return `success: false` and a list of `{ "code", "key", "message" }`, with status 400 (validation, duplicate, unknown id), 404 (not found) or 500. Rate and size limits answer with `{"detail": "..."}` (see [Limits](#limits)).
+
+The app has no accounts, so the API offers no way to edit or delete products, ingredients or evaluations; the only removal is taking an ingredient off a product (`/recipe/deleteByProduct`).
 
 ### Products and ingredients
 
-Names are stored in upper case and must be unique among active rows (max. 100 characters). `/ingredient` is an alias of `/substance`.
+Names are stored in upper case and must be unique among active rows (max. 100 characters, longer ones are cut). `/ingredient` is an alias of `/substance`.
 
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/product` | Create `{"name", "descripcion", "idBrand", "idCategory", "idSubCategory"}` (ids default to 1) → `201 {data: id}` |
 | `GET` | `/product/detail?name=` or `?id=` | One product |
 | `GET` | `/product/list?page=1&size=100&name=` | Products whose name contains `name` (empty = all) |
-| `PUT` | `/product/{id}` | Update name / description (and optionally brand, category, subcategory) |
-| `DELETE` | `/product/{id}` | Soft delete |
 | `POST` | `/ingredient` | Create `{"name", "description"}` → `201 {data: id}` |
 | `GET` | `/ingredient/detail?name=` or `?id=` | One ingredient |
 | `GET` | `/ingredient/list?page=1&size=500&name=` | Ingredients |
-| `PUT` / `DELETE` | `/ingredient/{id}` | Update / soft delete |
 
-`/brand`, `/category` and `/subCategory` offer the same create / detail / list / update / delete operations.
+Both lists take optional `page` (default 1), `size` (default 10, at most 500), `orderBy` (`id`, `name`, `descripcion` for products / `description` for ingredients) and `orderType` (`asc`, `desc`); other values are a `400`. Searching by `name` ignores case and accents (`cafe` finds `CAFÉ`).
 
 ### Recipes (product ↔ ingredient)
 
@@ -103,8 +102,6 @@ Names are stored in upper case and must be unique among active rows (max. 100 ch
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/evaluation` | Save one estimation run (see below) → `201 {data: evaluationId}` |
-| `GET` | `/evaluation/list?idProduct=` | Evaluations of a product |
-| `GET` | `/evaluation/detail?id=` | One evaluation with its `resultList` |
 | `GET` | `/evaluation/listResult?idProduct=&idIngredient=` | Result lines filtered by product, ingredient or both, with `ingredientName`, `productName`, `evaluationDate` |
 
 ```json
@@ -118,17 +115,31 @@ POST /evaluation
 }
 ```
 
-The evaluation and all its lines are written in one transaction.
+The evaluation and all its lines are written in one transaction. `resultList` has at most 100 items; percentages are numbers from 0 to 100; every `recipeId` must be the active association of that product with that `ingredientId` (otherwise `400`).
 
 ### Nutrition dialog (USDA / translation)
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/nutrition?ingredient=sugar` | `{"data": {name, kcal, carbs, fat, protein, sodium (mg), per: "100g"}}` or `{"data": null}`. Exact (case-insensitive) matches among USDA branded foods; every value is the median over all exact matches |
-| `POST` | `/api/translate` | `{"text": "Zucker", "source_lang": "DE", "target_lang": "EN"}` (languages optional, case-insensitive) → `{"text": "sugar"}`. Uses MyMemory (free; no key, account or card; German input is sent as `Zutat: …` so MyMemory answers with machine translation). Results are cached in memory |
+| `POST` | `/api/translate` | `{"text": "Zucker", "source_lang": "DE", "target_lang": "EN"}` (languages optional, case-insensitive, only `DE` and `EN`; text at most 450 characters) → `{"text": "sugar"}`. Uses MyMemory (free; no key, account or card; German input is sent as `Zutat: …` so MyMemory answers with machine translation). Translations and USDA results (also "no match", for 24 h) are cached in memory |
 | `GET` | `/health` | `{"ok": true}` (the web app pings it on start-up) |
 
-Errors are `{"detail": "..."}` with status 400 (invalid input), 503 (`USDA_API_KEY` missing) or 502 (USDA / translation failed, e.g. MyMemory's daily quota). Neither URLs nor keys appear in them.
+Errors are `{"detail": "..."}` with status 400 (invalid input), 429 (limit reached), 503 (`USDA_API_KEY` missing) or 502 (USDA / translation failed, e.g. MyMemory's daily quota). Neither URLs nor keys appear in them.
+
+### Limits
+
+Kept in memory, so they reset on restart. A `429` carries `Retry-After`.
+
+| Limit | Default | Setting (`app.limits.*`) |
+|---|---|---|
+| `/api/nutrition` per client address and minute | 60 | `nutrition-per-minute` |
+| `/api/translate` per client address and minute | 60 | `translate-per-minute` |
+| Writes (`POST`, `DELETE`) per client address and minute (saving a 30-ingredient recipe takes about 90) | 400 | `writes-per-minute` |
+| Calls to USDA and MyMemory per hour, all clients together (cache hits are free) | 900 | `upstream-per-hour` |
+| Request body (`413`) | 64 KiB | `max-body-bytes` |
+
+The client address is `CF-Connecting-IP` (set by Cloudflare in front of Render), else the first `X-Forwarded-For` entry, else the connection's address.
 
 ### Operations
 
@@ -214,7 +225,7 @@ The integration tests start a disposable PostgreSQL container (Testcontainers, s
 
 ## Deployment
 
-Every push to `main` runs CI; when the tests pass, its `deploy` job calls the service's Render **Deploy Hook** (repository secret `RENDER_DEPLOY_HOOK_URL`, copied from Render → *fakethesnackdb-api* → *Settings* → *Deploy Hook*). The secret is configured, so merging into `main` deploys the API; *Actions → CI → Run workflow* on `main` redeploys without a code change. Without the secret the job only prints a warning and the deploy is started from the Render dashboard (*Manual Deploy*). Render builds the Docker image and waits for `/user-management/actuator/health` before switching traffic to the new version.
+Render's own auto-deploy is off (`autoDeploy: false` in `render.yaml`). Every push to `main` runs CI; when the tests pass, its `deploy` job calls the service's Render **Deploy Hook** (repository secret `RENDER_DEPLOY_HOOK_URL`, copied from Render → *fakethesnackdb-api* → *Settings* → *Deploy Hook*). The secret is configured, so merging into `main` deploys the API; *Actions → CI → Run workflow* on `main` redeploys without a code change. Without the secret the job only prints a warning and the deploy is started from the Render dashboard (*Manual Deploy*). Render builds the Docker image and waits for `/user-management/actuator/health` before switching traffic to the new version.
 
 ## Authors
 

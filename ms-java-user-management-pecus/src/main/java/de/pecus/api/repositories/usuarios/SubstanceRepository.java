@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.io.Serializable;
+import de.pecus.api.util.SearchText;
 
 public interface SubstanceRepository extends JpaRepository<SubstanceDO, Serializable> {
 
@@ -46,7 +47,7 @@ public interface SubstanceRepository extends JpaRepository<SubstanceDO, Serializ
 	@Query(value = " SELECT r" 
 			+ " FROM  SubstanceDO r"
 			+ " WHERE r.active = true "
-			+ " AND (:name IS NULL OR (TRANSLATE(UPPER(r.name),'áéíóú','aeiou') LIKE %:name%))")
+			+ " AND (:name IS NULL OR (TRANSLATE(UPPER(r.name),'" + SearchText.ACCENTED + "','" + SearchText.PLAIN + "') LIKE %:name%))")
 	Page<SubstanceDO> findList(@Param("name") String name,
                              Pageable pageable);
 	

@@ -17,12 +17,22 @@ server:
   servlet:
     context-path: /user-management
   shutdown: graceful
+  # Sized for a 512 MB instance.
+  tomcat:
+    threads:
+      max: 30
+      min-spare: 4
+    accept-count: 50
+    max-connections: 200
 
 spring:
   application:
     name: hackthesnackdb-api
   main:
     banner-mode: "off"
+  servlet:
+    multipart:
+      enabled: false
   datasource:
     url: ${DB_URL:jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:postgres}?sslmode=${PGSSLMODE:prefer}}
     username: ${DB_USERNAME:${PGUSER:postgres}}
@@ -58,7 +68,16 @@ app:
   nutrition:
     usda-api-key: ${USDA_API_KEY:}
     mymemory-email: ${MYMEMORY_EMAIL:}
-  # Keeps the free Render instance awake during the day by calling its own
+  # In-memory limits. Per client address and minute (429 when exceeded); saving
+  # a 30-ingredient recipe takes about 90 writes. upstream-per-hour caps all
+  # calls to USDA and MyMemory together.
+  limits:
+    nutrition-per-minute: 60
+    translate-per-minute: 60
+    writes-per-minute: 400
+    upstream-per-hour: 900
+    max-body-bytes: 65536
+  # Keeps the free Render instance awake by calling its own
   # public URL (see KeepAwakePinger). Empty = disabled (local runs, tests).
   keep-awake:
     url: ${KEEP_AWAKE_URL:}
