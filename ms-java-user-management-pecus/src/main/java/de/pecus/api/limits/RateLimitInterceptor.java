@@ -23,6 +23,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     private final FixedWindowLimiter nutrition;
     private final FixedWindowLimiter writes;
+    /** Against password guessing and mass registration. */
+    private final FixedWindowLimiter accounts = new FixedWindowLimiter(10, MINUTE, Clock.systemUTC());
 
     public RateLimitInterceptor(int nutritionPerMinute, int writesPerMinute, Clock clock) {
         this.nutrition = new FixedWindowLimiter(nutritionPerMinute, MINUTE, clock);
@@ -57,6 +59,9 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         String route = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
         if (route.startsWith("/api/nutrition")) {
             return nutrition;
+        }
+        if (route.startsWith("/auth/")) {
+            return accounts;
         }
         return "GET".equals(method) || "HEAD".equals(method) ? null : writes;
     }

@@ -61,6 +61,18 @@ HackTheSnackDB/
 
 ---
 
+## Accounts
+
+Reading is public; every write needs `Authorization: Bearer <token>`.
+
+| Request | Result |
+|---|---|
+| `POST /auth/register` `{"username","password"}` | 201 `{"token","username"}`; 409 if the name is taken |
+| `POST /auth/login` | 200 `{"token","username"}`; 401 if wrong |
+| `POST /auth/logout` | 204 |
+
+A product (with its ingredient list and saved versions) can only be changed by the account that created it (403 otherwise). Products saved before accounts existed have no owner and are read-only. Passwords are stored as salted PBKDF2 hashes, tokens as SHA-256 hashes valid for 30 days; `/auth` allows 10 requests per minute and client. There is no e-mail, so no password recovery. The tables are created on start-up.
+
 ## API
 
 Base URL: `…/user-management`. Every response has the shape

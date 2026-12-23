@@ -205,3 +205,6 @@ ON CONFLICT (pk_id) DO NOTHING;
 SELECT setval(pg_get_serial_sequence('brand', 'pk_id'),       GREATEST((SELECT max(pk_id) FROM brand), 1));
 SELECT setval(pg_get_serial_sequence('category', 'pk_id'),    GREATEST((SELECT max(pk_id) FROM category), 1));
 SELECT setval(pg_get_serial_sequence('subcategory', 'pk_id'), GREATEST((SELECT max(pk_id) FROM subcategory), 1));
+
+-- Accounts (app_user, app_session) are created by the API on start-up
+-- (de.pecus.api.auth.AccountSchema). product.dn_usuario_creador is the owner.

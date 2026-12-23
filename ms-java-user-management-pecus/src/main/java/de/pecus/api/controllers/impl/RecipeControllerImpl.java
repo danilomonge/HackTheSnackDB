@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.pecus.api.auth.Ownership;
 import de.pecus.api.entities.EvaluationDO;
 import de.pecus.api.entities.RecipeDO;
 import de.pecus.api.entities.ResultItemDO;
@@ -61,6 +62,9 @@ public class RecipeControllerImpl {
     @Autowired
     private NameLookup nameLookup;
 
+    @Autowired
+    private Ownership ownership;
+
     /**
      * Creates the association between a product and an ingredient.
      * A previously soft-deleted association is re-activated (keeping its id).
@@ -81,6 +85,10 @@ public class RecipeControllerImpl {
             }
             if (!nameLookup.productExists(idProduct) || !nameLookup.ingredientExists(idIngredient)) {
                 return error(HttpStatus.BAD_REQUEST, "NOT_FOUND_ERROR", "Unknown product or ingredient id");
+            }
+
+            if (!ownership.mayChange(idProduct)) {
+                return error(HttpStatus.FORBIDDEN, "NOT_OWNER_ERROR", Ownership.MESSAGE);
             }
 
             List<RecipeDO> existing = recipeRepository.findAllByProductIdAndSubstanceId(idProduct, idIngredient);
@@ -179,6 +187,9 @@ public class RecipeControllerImpl {
             @RequestParam("idIngredient") Long idIngredient) {
         try {
             RecipeDO recipe = recipeRepository.findByProductIdAndSubstanceId(idProduct, idIngredient);
+            if (recipe != null && !ownership.mayChange(idProduct)) {
+                return error(HttpStatus.FORBIDDEN, "NOT_OWNER_ERROR", Ownership.MESSAGE);
+            }
             if (recipe != null) {
                 ServiceUtil.setDisabledEntity(recipe, null);
                 recipeRepository.saveAndFlush(recipe);

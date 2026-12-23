@@ -21,6 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,7 +47,20 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
+@Import(ApiIntegrationTest.LoggedIn.class)
 class ApiIntegrationTest {
+
+    /** Every request is sent by the user that {@link #cleanDatabase} logs in. */
+    private static final String TOKEN = "integration-test-token";
+
+    @TestConfiguration
+    static class LoggedIn {
+        @Bean
+        MockMvcBuilderCustomizer authorization() {
+            return builder -> builder.defaultRequest(get("/").header("Authorization", "Bearer " + TOKEN));
+        }
+    }
+
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:15-alpine")
@@ -66,7 +83,12 @@ class ApiIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbc.execute("TRUNCATE result_item, evaluation, recipe, product, substance RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE result_item, evaluation, recipe, product, substance, app_session, app_user "
+                + "RESTART IDENTITY CASCADE");
+        long user = jdbc.queryForObject("INSERT INTO app_user (dx_username, dx_password_hash) "
+                + "VALUES ('tester', 'unused') RETURNING pk_id", Long.class);
+        jdbc.update("INSERT INTO app_session VALUES (encode(sha256(?::bytea), 'hex'), ?, now() + interval '1 day')",
+                TOKEN, user);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -358,5 +380,55 @@ class ApiIntegrationTest {
     void trailingSlashesAreAccepted() throws Exception {
         mvc.perform(get("/product/list/")).andExpect(status().isOk());
         mvc.perform(get("/actuator/health/")).andExpect(status().isOk());
+    }
+
+    // ------------------------------------------------------------------ accounts
+
+    private String register(String name) throws Exception {
+        return "Bearer " + call(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + name + "\",\"password\":\"long enough\"}"), 201)
+                .get("token").asString();
+    }
+
+    @Test
+    void writingNeedsAnAccountAndReadingDoesNot() throws Exception {
+        mvc.perform(post("/product").header("Authorization", "").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"x\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/product/list").header("Authorization", "")).andExpect(status().isOk());
+    }
+
+    @Test
+    void onlyTheOwnerChangesAProduct() throws Exception {
+        long product = createProduct("mine");
+        long salt = createIngredient("salt");
+        String other = register("someone.else");
+        String link = "{\"idProduct\":" + product + ",\"idIngredient\":" + salt + "}";
+        mvc.perform(post("/recipe").header("Authorization", other).contentType(MediaType.APPLICATION_JSON)
+                .content(link)).andExpect(status().isForbidden());
+        long recipe = call(post("/recipe").contentType(MediaType.APPLICATION_JSON).content(link), 201)
+                .get("data").asLong();
+        mvc.perform(delete("/recipe/deleteByProduct?idProduct=" + product + "&idIngredient=" + salt)
+                .header("Authorization", other)).andExpect(status().isForbidden());
+        mvc.perform(post("/evaluation").header("Authorization", other).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"idProduct\":" + product + ",\"resultList\":[{\"recipeId\":" + recipe
+                        + ",\"ingredientId\":" + salt + "}]}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void loginChecksThePasswordAndLogoutEndsTheSession() throws Exception {
+        register("maria");
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"Maria\",\"password\":\"long enough\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"maria\",\"password\":\"wrong password\"}"))
+                .andExpect(status().isUnauthorized());
+        String token = "Bearer " + call(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\" MARIA \",\"password\":\"long enough\"}"), 200)
+                .get("token").asString();
+        mvc.perform(post("/auth/logout").header("Authorization", token)).andExpect(status().isNoContent());
+        mvc.perform(post("/ingredient").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"x\"}")).andExpect(status().isUnauthorized());
     }
 }
