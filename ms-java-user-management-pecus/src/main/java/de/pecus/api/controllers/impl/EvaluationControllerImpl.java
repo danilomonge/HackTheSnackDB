@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.pecus.api.auth.Ownership;
 import de.pecus.api.entities.EvaluationDO;
 import de.pecus.api.entities.ResultItemDO;
 import de.pecus.api.repositories.usuarios.EvaluationRepository;
@@ -83,6 +84,9 @@ public class EvaluationControllerImpl {
     private NameLookup nameLookup;
 
     @Autowired
+    private Ownership ownership;
+
+    @Autowired
     private RecipeRepository recipeRepository;
 
     @Autowired
@@ -114,6 +118,9 @@ public class EvaluationControllerImpl {
             }
             if (!nameLookup.productExists(idProduct)) {
                 return error(HttpStatus.BAD_REQUEST, "NOT_FOUND_ERROR", "Unknown product id " + idProduct);
+            }
+            if (!ownership.mayChange(idProduct)) {
+                return error(HttpStatus.FORBIDDEN, "NOT_OWNER_ERROR", Ownership.MESSAGE);
             }
             ResponseEntity<ResponseVO<Long>> invalidReference = checkReferences(idProduct, body, resultList);
             if (invalidReference != null) {

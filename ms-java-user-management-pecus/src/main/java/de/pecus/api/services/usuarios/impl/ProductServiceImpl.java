@@ -21,6 +21,7 @@ import de.pecus.api.repositories.usuarios.ProductRepository;
 import de.pecus.api.repositories.usuarios.SubCategoryRepository;
 import de.pecus.api.services.usuarios.ProductService;
 import de.pecus.api.util.ResponseUtil;
+import de.pecus.api.auth.CurrentUser;
 import de.pecus.api.util.ServiceUtil;
 import de.pecus.api.util.StringUtil;
 import de.pecus.api.util.ValidatorUtil;
@@ -90,6 +91,9 @@ public class ProductServiceImpl implements ProductService {
 
 				// Actualizar los parametros de auditoria
 				ServiceUtil.setAuditFields(productDO, request.getToken());
+				if (CurrentUser.id() != null) {
+					productDO.setCreatorUsername(CurrentUser.id()); // the owner
+				}
 
 				// Insertar el registro
 				productDO = productRepository.saveAndFlush(productDO);

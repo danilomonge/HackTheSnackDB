@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import de.pecus.api.auth.Ownership;
 import de.pecus.api.controllers.impl.EvaluationControllerImpl;
 import de.pecus.api.entities.EvaluationDO;
 import de.pecus.api.entities.RecipeDO;
@@ -45,6 +46,7 @@ class EvaluationValidationTest {
     @Mock RecipeRepository recipeRepository;
     @Mock SubstanceRepository substanceRepository;
     @Mock NameLookup nameLookup;
+    @Mock Ownership ownership;
     @InjectMocks EvaluationControllerImpl controller;
 
     private MockMvc mvc;
@@ -53,6 +55,7 @@ class EvaluationValidationTest {
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
         when(nameLookup.productExists(1L)).thenReturn(true);
+        when(ownership.mayChange(1L)).thenReturn(true);
         when(nameLookup.ingredientExists(10L)).thenReturn(true);
         when(recipeRepository.findAllById(any())).thenReturn(Arrays.asList(
                 recipe(100L, 1L, 10L, true), recipe(200L, 2L, 10L, true), recipe(300L, 1L, 10L, false)));
