@@ -143,11 +143,12 @@ class LimitsTest {
         assertEquals("SUGAR", service.lookupUsda(" sugar ").get("name"));
         service.lookupUsda("nothing");
         service.lookupUsda("nothing");
-        assertEquals(2, http.urls.size());
+        // One request for sugar; two for "nothing" (branded, then generic foods).
+        assertEquals(3, http.urls.size());
 
         clock.now = clock.now.plus(Duration.ofHours(25));
         service.lookupUsda("sugar");
-        assertEquals(3, http.urls.size());
+        assertEquals(4, http.urls.size());
     }
 
     @Test
@@ -167,6 +168,7 @@ class LimitsTest {
                 .andExpect(jsonPath("$.detail").isString());
 
         clock.now = clock.now.plus(Duration.ofHours(1));
+        http.body = SUGAR.replace("SUGAR", "SALT");
         service.lookupUsda("salt");
         assertEquals(2, http.urls.size());
     }

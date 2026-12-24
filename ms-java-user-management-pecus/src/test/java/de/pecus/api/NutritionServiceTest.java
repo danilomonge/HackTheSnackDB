@@ -100,4 +100,49 @@ class NutritionServiceTest {
         assertEquals(429, e.getStatus());
         assertTrue(!e.getMessage().contains("secret-key"));
     }
+
+    /** Answers the branded search with nothing and the generic one with {@code foods}. */
+    private static NutritionService genericFoods(List<String> urls, String... foods) {
+        return new NutritionService(url -> {
+            urls.add(url);
+            return new UpstreamHttp.Result(200, url.contains("dataType=Branded")
+                    ? "{\"foods\":[]}" : "{\"foods\":[" + String.join(",", foods) + "]}");
+        }, "k");
+    }
+
+    @Test
+    void genericFoodsAreUsedWhenNoBrandedFoodHasTheName() throws Exception {
+        List<String> urls = new ArrayList<>();
+        String palm = "{\"description\":\"Oil, palm\",\"foodNutrients\":["
+                + "{\"nutrientName\":\"Energy\",\"unitName\":\"kJ\",\"value\":3699},"
+                + "{\"nutrientName\":\"Energy\",\"unitName\":\"KCAL\",\"value\":884},"
+                + "{\"nutrientName\":\"Total lipid (fat)\",\"unitName\":\"G\",\"value\":100}]}";
+        NutritionService service = genericFoods(urls, food("Oil, palm kernel", 862, 100, 0.0), palm);
+
+        Map<String, Object> data = service.lookupUsda("palm oil");
+
+        assertEquals("Oil, palm", data.get("name"));
+        assertEquals(884.0, data.get("kcal"));
+        assertEquals(100.0, data.get("fat"));
+        assertEquals(2, urls.size());
+        assertTrue(urls.get(1).contains("dataType=SR+Legacy"), urls.get(1));
+        service.lookupUsda("Palm Oil");
+        assertEquals(2, urls.size(), "answered from the cache");
+    }
+
+    @Test
+    void genericNamesMatchOnlyTheSameFood() throws Exception {
+        String[][] same = {{"bananas", "Bananas, raw"}, {"egg white", "Egg, white, raw, fresh"},
+                {"high fructose corn syrup", "Syrups, corn, high-fructose"}, {"paprika", "Spices, paprika"},
+                {"cherries", "Cherry, raw"}};
+        String[][] different = {{"chicken", "Fat, chicken"}, {"tomato", "Tomato powder"},
+                {"cabbage", "Cabbage, red, raw"}, {"milk", "Milk, whole"}, {"raw", "Fresh"}};
+        for (String[] pair : same) {
+            assertEquals(pair[1], genericFoods(new ArrayList<>(), food(pair[1], 1, 1, 1.0))
+                    .lookupUsda(pair[0]).get("name"));
+        }
+        for (String[] pair : different) {
+            assertNull(genericFoods(new ArrayList<>(), food(pair[1], 1, 1, 1.0)).lookupUsda(pair[0]), pair[0]);
+        }
+    }
 }
