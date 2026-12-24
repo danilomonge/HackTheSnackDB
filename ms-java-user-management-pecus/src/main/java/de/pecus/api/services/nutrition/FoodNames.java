@@ -1,6 +1,7 @@
 package de.pecus.api.services.nutrition;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -18,7 +19,64 @@ final class FoodNames {
     /** Not "fat": "Fat, chicken" is not chicken. */
     private static final Set<String> CATEGORIES = Set.of("spices", "nuts", "seeds", "leavening agents");
 
+    /**
+     * Common ingredients whose USDA name has other or more words, chosen by hand.
+     * The app's desktop lookup has the same list (hts_lib/backend/nutrition_service.py).
+     */
+    private static final Map<String, String> USDA_NAMES = Map.ofEntries(
+            Map.entry("agave syrup", "Sweetener, syrup, agave"),
+            Map.entry("apple juice concentrate", "Apple juice, frozen concentrate, unsweetened, undiluted, without added ascorbic acid"),
+            Map.entry("apple puree", "Applesauce, canned, unsweetened, with added ascorbic acid"),
+            Map.entry("barley malt extract", "Syrups, malt"),
+            Map.entry("beef gelatin", "Gelatins, dry powder, unsweetened"),
+            Map.entry("beef tallow", "Fat, beef tallow"),
+            Map.entry("black currants", "Currants, european black, raw"),
+            Map.entry("carbonated water", "Beverages, carbonated, club soda"),
+            Map.entry("chocolate liquor", "Baking chocolate, unsweetened, squares"),
+            Map.entry("cloves", "Spices, cloves, ground"),
+            Map.entry("cocoa butter", "Oil, cocoa butter"),
+            Map.entry("coriander", "Spices, coriander seed"),
+            Map.entry("cumin", "Spices, cumin seed"),
+            Map.entry("dill", "Dill weed, fresh"),
+            Map.entry("fructose", "Sweeteners, tabletop, fructose, dry, powder"),
+            Map.entry("glucose syrup", "Syrups, corn, light"),
+            Map.entry("gluten", "Vital wheat gluten"),
+            Map.entry("locust bean gum", "Gums, seed gums (includes locust bean, guar)"),
+            Map.entry("malt extract", "Syrups, malt"),
+            Map.entry("milk powder", "Milk, dry, whole, without added vitamin D"),
+            Map.entry("nutmeg", "Spices, nutmeg, ground"),
+            Map.entry("palm kernel oil", "Vegetable oil, palm kernel"),
+            Map.entry("pectin", "Pectin, unsweetened, dry mix"),
+            Map.entry("pork gelatin", "Gelatins, dry powder, unsweetened"),
+            Map.entry("potato", "Potatoes, flesh and skin, raw"),
+            Map.entry("potato flakes", "Potatoes, mashed, dehydrated, flakes without milk, dry form"),
+            Map.entry("red wine", "Alcoholic beverage, wine, table, red"),
+            Map.entry("shea butter", "Oil, sheanut"),
+            Map.entry("sodium bicarbonate", "Leavening agents, baking soda"),
+            Map.entry("soy", "Soybeans, mature seeds, raw"),
+            Map.entry("soy lecithin", "Oil, soybean lecithin"),
+            Map.entry("soy milk", "Soymilk, original and vanilla, unfortified"),
+            Map.entry("soy protein", "Soy protein isolate"),
+            Map.entry("soybeans", "Soybeans, mature seeds, raw"),
+            Map.entry("wheat", "Wheat, soft red winter"),
+            Map.entry("wheat gluten", "Vital wheat gluten"),
+            Map.entry("wheat protein", "Vital wheat gluten"),
+            Map.entry("whey", "Whey, sweet, fluid"),
+            Map.entry("whey powder", "Whey, sweet, dried"),
+            Map.entry("white wine", "Alcoholic beverage, wine, table, white"),
+            Map.entry("whole egg powder", "Egg, whole, dried"),
+            Map.entry("whole grain rolled oats", "Cereals, oats, regular and quick, not fortified, dry"),
+            Map.entry("whole milk powder", "Milk, dry, whole, without added vitamin D"),
+            Map.entry("whole rye flour", "Rye flour, dark"),
+            Map.entry("yeast", "Leavening agents, yeast, baker's, compressed"));
+
     private FoodNames() {
+    }
+
+    /** The name to look for among the generic foods: USDA's own name if it is known. */
+    static String usdaName(String ingredient) {
+        String name = ingredient.trim();
+        return USDA_NAMES.getOrDefault(name.toLowerCase(Locale.ROOT), name);
     }
 
     static boolean sameFood(String ingredient, String description) {
