@@ -198,7 +198,7 @@ public class SubstanceServiceImpl implements SubstanceService {
 			ResponseUtil.addError(request, response, FuncionesBusinessError.REQUIRED_DESCRIPCION_ERROR,request);
 		} else {
 			// Validacion de tamano
-			parameters.setDescription(StringUtil.substring(parameters.getDescription(), DataConstants.MAX_SIZE_ID_NOMBRE));
+			parameters.setDescription(StringUtil.substring(parameters.getDescription().replace("\u0000", ""), DataConstants.MAX_SIZE_ID_NOMBRE));
 		}
 		
 				
