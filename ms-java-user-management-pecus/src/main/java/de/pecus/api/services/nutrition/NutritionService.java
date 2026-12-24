@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +37,8 @@ public class NutritionService {
     static final String USDA_SEARCH_URL = "https://api.nal.usda.gov/fdc/v1/foods/search";
     /** How many USDA search hits are checked for an exact name match. */
     static final int USDA_PAGE_SIZE = 25;
+    /** The same for generic foods, where many longer names contain the searched one. */
+    static final int USDA_GENERIC_PAGE_SIZE = 50;
     static final int USDA_CACHE_SIZE = 1000;
     static final Duration USDA_CACHE_TTL = Duration.ofHours(24);
     /** USDA allows 1,000 requests an hour per key; stay below that. */
@@ -92,11 +95,13 @@ public class NutritionService {
     }
 
     /**
-     * Nutrition facts per 100 g, or null if no branded USDA food has exactly this name.
+     * Nutrition facts per 100 g, or null if USDA has no food of this name.
      *
-     * Only exact (case-insensitive) name matches are accepted, so a vague query
-     * never returns data for a different food. Every value is the median over
-     * all exact matches, so one unusual product does not decide the result.
+     * Branded foods must have exactly this name (ignoring case). If there is none,
+     * the generic foods are searched, whose names are written differently
+     * ("Oil, palm", "Bananas, raw"); see {@link FoodNames}. Both rules are strict,
+     * so a vague query never returns data for a different food. Every value is the
+     * median over all matches, so one unusual product does not decide the result.
      *
      * @return {name, kcal, carbs, fat, protein, sodium (mg), per}
      */
@@ -117,18 +122,11 @@ public class NutritionService {
     }
 
     private Map<String, Object> searchUsda(String query, String searched) throws UpstreamException {
-        String url = USDA_SEARCH_URL
-                + "?query=" + encode(query)
-                + "&api_key=" + encode(usdaApiKey)
-                + "&pageSize=" + USDA_PAGE_SIZE
-                + "&dataType=Branded";
-        JsonNode foods = request("USDA", () -> http.get(url)).path("foods");
-
-        List<JsonNode> matches = new ArrayList<>();
-        for (JsonNode food : foods) {
-            if (food.path("description").asString("").trim().toLowerCase(Locale.ROOT).equals(searched)) {
-                matches.add(food);
-            }
+        List<JsonNode> matches = search(query, "Branded", USDA_PAGE_SIZE,
+                description -> description.trim().toLowerCase(Locale.ROOT).equals(searched));
+        if (matches.isEmpty()) {
+            matches = search(query, "SR Legacy", USDA_GENERIC_PAGE_SIZE,
+                    description -> FoodNames.sameFood(query, description));
         }
         if (matches.isEmpty()) {
             return null;
@@ -146,6 +144,22 @@ public class NutritionService {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private List<JsonNode> search(String query, String dataType, int pageSize, Predicate<String> accepts)
+            throws UpstreamException {
+        String url = USDA_SEARCH_URL
+                + "?query=" + encode(query)
+                + "&api_key=" + encode(usdaApiKey)
+                + "&pageSize=" + pageSize
+                + "&dataType=" + encode(dataType);
+        List<JsonNode> matches = new ArrayList<>();
+        for (JsonNode food : request("USDA", () -> http.get(url)).path("foods")) {
+            if (accepts.test(food.path("description").asString(""))) {
+                matches.add(food);
+            }
+        }
+        return matches;
+    }
 
     private interface Call {
         UpstreamHttp.Result run() throws IOException;
@@ -177,7 +191,9 @@ public class NutritionService {
         List<Double> values = new ArrayList<>();
         for (JsonNode food : foods) {
             for (JsonNode nutrient : food.path("foodNutrients")) {
-                if (nutrientName.equals(nutrient.path("nutrientName").asString("")) && nutrient.hasNonNull("value")) {
+                if (nutrientName.equals(nutrient.path("nutrientName").asString("")) && nutrient.hasNonNull("value")
+                        // Generic foods list their energy in kcal and in kJ.
+                        && !"KJ".equalsIgnoreCase(nutrient.path("unitName").asString(""))) {
                     values.add(nutrient.path("value").asDouble(0.0));
                     break;
                 }

@@ -133,7 +133,7 @@ The evaluation and all its lines are written in one transaction. `resultList` ha
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/nutrition?ingredient=sugar` | `{"data": {name, kcal, carbs, fat, protein, sodium (mg), per: "100g"}}` or `{"data": null}`. Exact (case-insensitive) matches among USDA branded foods; every value is the median over all exact matches |
+| `GET` | `/api/nutrition?ingredient=sugar` | `{"data": {name, kcal, carbs, fat, protein, sodium (mg), per: "100g"}}` or `{"data": null}`. Exact (case-insensitive) matches among USDA branded foods, otherwise the generic food with the same words (`palm oil` finds `Oil, palm`); every value is the median over all matches |
 | `GET` | `/health` | `{"ok": true}` (the web app pings it on start-up) |
 
 USDA results (also "no match") are cached in memory for 24 h. Errors are `{"detail": "..."}` with status 400 (invalid input), 429 (limit reached), 503 (`USDA_API_KEY` missing) or 502 (USDA failed). Neither URLs nor keys appear in them.
