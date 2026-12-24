@@ -125,8 +125,9 @@ public class NutritionService {
         List<JsonNode> matches = search(query, "Branded", USDA_PAGE_SIZE,
                 description -> description.trim().toLowerCase(Locale.ROOT).equals(searched));
         if (matches.isEmpty()) {
-            matches = search(query, "SR Legacy", USDA_GENERIC_PAGE_SIZE,
-                    description -> FoodNames.sameFood(query, description));
+            String usdaName = FoodNames.usdaName(query);
+            matches = search(usdaName, "SR Legacy", USDA_GENERIC_PAGE_SIZE,
+                    description -> FoodNames.sameFood(usdaName, description));
         }
         if (matches.isEmpty()) {
             return null;

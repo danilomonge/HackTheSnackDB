@@ -145,4 +145,16 @@ class NutritionServiceTest {
             assertNull(genericFoods(new ArrayList<>(), food(pair[1], 1, 1, 1.0)).lookupUsda(pair[0]), pair[0]);
         }
     }
+
+    @Test
+    void commonIngredientsAreSearchedByTheirUsdaName() throws Exception {
+        List<String> urls = new ArrayList<>();
+        NutritionService service = genericFoods(urls, food("Spices, cumin, blend", 1, 1, 1.0),
+                food("Spices, cumin seed", 375, 22.3, 168.0));
+
+        assertEquals("Spices, cumin seed", service.lookupUsda("Cumin").get("name"));
+        assertTrue(urls.get(0).contains("query=Cumin&") && urls.get(0).contains("dataType=Branded"), urls.get(0));
+        assertTrue(urls.get(1).contains("query=Spices%2C+cumin+seed&"), urls.get(1));
+        assertNull(genericFoods(new ArrayList<>(), food("Potato flour", 357, 0, 1.0)).lookupUsda("potato"));
+    }
 }
