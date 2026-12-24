@@ -186,8 +186,8 @@ public class NutritionService {
         }
     }
 
-    /** Median of a nutrient over the matching foods (missing values skipped; 0 if none). */
-    private static double median(List<JsonNode> foods, String nutrientName) {
+    /** Median of a nutrient over the matching foods (missing values skipped; null if none has it). */
+    private static Double median(List<JsonNode> foods, String nutrientName) {
         List<Double> values = new ArrayList<>();
         for (JsonNode food : foods) {
             for (JsonNode nutrient : food.path("foodNutrients")) {
@@ -200,7 +200,7 @@ public class NutritionService {
             }
         }
         if (values.isEmpty()) {
-            return 0.0;
+            return null;
         }
         Collections.sort(values);
         int n = values.size();

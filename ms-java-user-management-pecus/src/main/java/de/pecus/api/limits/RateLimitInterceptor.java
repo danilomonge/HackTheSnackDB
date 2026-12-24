@@ -20,14 +20,18 @@ import org.springframework.web.servlet.HandlerMapping;
 public class RateLimitInterceptor implements HandlerInterceptor {
 
     private static final long MINUTE = 60_000;
+    static final int NUTRITION_PER_HOUR = 300;
 
     private final FixedWindowLimiter nutrition;
     private final FixedWindowLimiter writes;
+    /** So that one address cannot use up the hourly USDA budget that everyone shares. */
+    private final FixedWindowLimiter nutritionHourly;
     /** Against password guessing and mass registration. */
     private final FixedWindowLimiter accounts = new FixedWindowLimiter(10, MINUTE, Clock.systemUTC());
 
     public RateLimitInterceptor(int nutritionPerMinute, int writesPerMinute, Clock clock) {
         this.nutrition = new FixedWindowLimiter(nutritionPerMinute, MINUTE, clock);
+        this.nutritionHourly = new FixedWindowLimiter(NUTRITION_PER_HOUR, 60 * MINUTE, clock);
         this.writes = new FixedWindowLimiter(writesPerMinute, MINUTE, clock);
     }
 
@@ -39,6 +43,9 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             return true;
         }
         long retryAfter = limiter.tryAcquire(clientAddress(request));
+        if (retryAfter == 0 && limiter == nutrition) {
+            retryAfter = nutritionHourly.tryAcquire(clientAddress(request));
+        }
         if (retryAfter == 0) {
             return true;
         }

@@ -67,7 +67,9 @@ public class AuthController {
         String username = username(body);
         String password = password(body);
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT pk_id, dx_password_hash FROM app_user WHERE dx_username = ?", username);
+                "SELECT pk_id, dx_password_hash FROM app_user WHERE dx_username = ?",
+                // Only names that can exist reach the database (it rejects NUL characters).
+                USERNAME.matcher(username).matches() ? username : "");
         String stored = rows.isEmpty() ? NO_USER_HASH : (String) rows.get(0).get("dx_password_hash");
         boolean matches = password.length() <= 128 && Passwords.matches(password, stored);
         if (rows.isEmpty() || !matches) {
@@ -92,7 +94,7 @@ public class AuthController {
     }
 
     private static String username(Map<String, Object> body) {
-        return String.valueOf(body.getOrDefault("username", "")).trim().toLowerCase(Locale.ROOT);
+        return body.get("username") instanceof String name ? name.trim().toLowerCase(Locale.ROOT) : "";
     }
 
     private static String password(Map<String, Object> body) {

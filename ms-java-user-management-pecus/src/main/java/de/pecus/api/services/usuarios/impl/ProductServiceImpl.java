@@ -229,7 +229,7 @@ public class ProductServiceImpl implements ProductService {
 			ResponseUtil.addError(request, response, FuncionesBusinessError.REQUIRED_DESCRIPCION_ERROR,request);
 		} else {
 			// Validacion de tamano
-			parameters.setDescripcion(StringUtil.substring(parameters.getDescripcion(), DataConstants.MAX_SIZE_DESCRIPCION));
+			parameters.setDescripcion(StringUtil.substring(parameters.getDescripcion().replace("\u0000", ""), DataConstants.MAX_SIZE_DESCRIPCION));
 		}
 		
 				
