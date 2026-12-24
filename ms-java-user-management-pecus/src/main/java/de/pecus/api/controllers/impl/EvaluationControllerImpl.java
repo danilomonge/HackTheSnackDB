@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -70,6 +71,9 @@ public class EvaluationControllerImpl {
 
     /** Far above the longest ingredient list on a label. */
     static final int MAX_RESULT_ITEMS = 100;
+
+    /** Newest rows returned by /listResult; the server has little memory. */
+    static final int MAX_LISTED_ROWS = 5000;
 
     private static final DateTimeFormatter ISO_FMT =
         DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'+00:00'").withZone(ZoneOffset.UTC);
@@ -183,14 +187,16 @@ public class EvaluationControllerImpl {
         try {
             List<ResultItemDO> items;
             if (idProduct != null && idIngredient != null) {
-                items = resultItemRepository.findByProductIdAndSubstanceId(idProduct, idIngredient);
+                items = resultItemRepository.findByProductIdAndSubstanceId(idProduct, idIngredient, Limit.of(MAX_LISTED_ROWS));
             } else if (idProduct != null) {
-                items = resultItemRepository.findByProductId(idProduct);
+                items = resultItemRepository.findByProductId(idProduct, Limit.of(MAX_LISTED_ROWS));
             } else if (idIngredient != null) {
-                items = resultItemRepository.findBySubstanceId(idIngredient);
+                items = resultItemRepository.findBySubstanceId(idIngredient, Limit.of(MAX_LISTED_ROWS));
             } else {
                 items = Collections.emptyList();
             }
+            items = new ArrayList<>(items);
+            Collections.reverse(items); // back to the order they were saved in
             List<Map<String, Object>> result = enrich(items);
             response.setSuccess(true);
             response.setData(result);

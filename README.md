@@ -104,6 +104,7 @@ Both lists take optional `page` (default 1), `size` (default 10, at most 500), `
 
 | Method | Path | Description |
 |---|---|---|
+| `POST` | `/recipe/save` | Save a generated recipe in **one transaction**: `{"productName", "items": [{"name", "ingredientMeanPercentage", "ingredientStdPercentage"}]}` creates the product and new ingredients, makes the ingredient list match the items and stores an evaluation → `201 {data: {productId, evaluationId, ingredientIds, recipeIds}}`; nothing is stored if it is refused. This is what *Save* uses |
 | `POST` | `/recipe` | Associate `{"idProduct", "idIngredient"}` → `201 {data: idRecipe}`. `400 DUPLICATED_ERROR` if already associated; a removed association is re-activated with its old id |
 | `GET` | `/recipe/list?id={idProduct}` | Active ingredients of a product in label order (as in the latest saved evaluation; ingredients added afterwards follow in insertion order): `idRecipe, idProduct, idIngredient, nameIngredient` |
 | `GET` | `/recipe/detailRecipeByProduct?idProduct=&idIngredient=` | One association |
@@ -127,13 +128,13 @@ POST /evaluation
 }
 ```
 
-The evaluation and all its lines are written in one transaction. `resultList` has at most 100 items; percentages are numbers from 0 to 100; every `recipeId` must be the active association of that product with that `ingredientId` (otherwise `400`).
+`/evaluation/listResult` returns at most the newest 5000 lines. The evaluation and all its lines are written in one transaction. `resultList` has at most 100 items; percentages are numbers from 0 to 100; every `recipeId` must be the active association of that product with that `ingredientId` (otherwise `400`).
 
 ### Nutrition dialog (USDA)
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/nutrition?ingredient=sugar` | `{"data": {name, kcal, carbs, fat, protein, sodium (mg), per: "100g"}}` or `{"data": null}`. Exact (case-insensitive) matches among USDA branded foods; every value is the median over all exact matches |
+| `GET` | `/api/nutrition?ingredient=sugar` | `{"data": {name, kcal, carbs, fat, protein, sodium (mg), per: "100g"}}` or `{"data": null}`. Exact (case-insensitive) matches among USDA branded foods; every value is the median over all exact matches, or `null` if none of them lists it |
 | `GET` | `/health` | `{"ok": true}` (the web app pings it on start-up) |
 
 USDA results (also "no match") are cached in memory for 24 h. Errors are `{"detail": "..."}` with status 400 (invalid input), 429 (limit reached), 503 (`USDA_API_KEY` missing) or 502 (USDA failed). Neither URLs nor keys appear in them.
@@ -145,7 +146,8 @@ Kept in memory, so they reset on restart. A `429` carries `Retry-After`.
 | Limit | Default | Setting (`app.limits.*`) |
 |---|---|---|
 | `/api/nutrition` per client address and minute | 60 | `nutrition-per-minute` |
-| Writes (`POST`, `DELETE`) per client address and minute (saving a 30-ingredient recipe takes about 90) | 400 | `writes-per-minute` |
+| `/api/nutrition` per client address and hour | 300 | fixed |
+| Writes (`POST`, `DELETE`) per client address and minute (saving a recipe is one write) | 400 | `writes-per-minute` |
 | Calls to USDA per hour, all clients together (cache hits are free) | 900 | `upstream-per-hour` |
 | Request body (`413`) | 64 KiB | `max-body-bytes` |
 

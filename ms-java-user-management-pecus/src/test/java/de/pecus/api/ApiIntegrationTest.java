@@ -431,4 +431,58 @@ class ApiIntegrationTest {
         mvc.perform(post("/ingredient").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"x\"}")).andExpect(status().isUnauthorized());
     }
+
+    private static String line(String name, double mean) {
+        return "{\"name\":\"" + name + "\",\"ingredientMeanPercentage\":" + mean + ",\"ingredientStdPercentage\":1}";
+    }
+
+    private JsonNode save(String product, int expectedStatus, String... lines) throws Exception {
+        return call(post("/recipe/save").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productName\":\"" + product + "\",\"items\":[" + String.join(",", lines) + "]}"),
+                expectedStatus);
+    }
+
+    private int count(String table) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+
+    @Test
+    void savingARecipeStoresEverythingAndReplacesTheIngredientList() throws Exception {
+        JsonNode first = save("Spread", 201, line("Sugar", 60), line("Cocoa", 40)).get("data");
+        long product = first.get("productId").asLong();
+
+        JsonNode second = save("spread ", 201, line("Milk", 70), line("Sugar", 30)).get("data");
+
+        org.junit.jupiter.api.Assertions.assertEquals(product, second.get("productId").asLong());
+        org.junit.jupiter.api.Assertions.assertEquals(first.get("recipeIds").get(0).asLong(),
+                second.get("recipeIds").get(1).asLong());
+        JsonNode list = call(get("/recipe/list").param("id", String.valueOf(product)), 200).get("data");
+        org.junit.jupiter.api.Assertions.assertEquals(2, list.size());
+        org.junit.jupiter.api.Assertions.assertEquals("MILK", list.get(0).get("nameIngredient").asString());
+        org.junit.jupiter.api.Assertions.assertEquals(2, count("evaluation"));
+        org.junit.jupiter.api.Assertions.assertEquals(4, count("result_item"));
+    }
+
+    @Test
+    void aRefusedSaveStoresNothing() throws Exception {
+        save("Spread", 400, line("Sugar", 60), line("sugar", 40));
+        save("Spread", 400, line("Sugar", 160));
+        save("Spread", 400);
+        org.junit.jupiter.api.Assertions.assertEquals(0, count("product") + count("substance"));
+
+        long foreign = createProduct("Foreign");
+        jdbc.update("UPDATE product SET dn_usuario_creador = 1 WHERE pk_id = ?", foreign);
+        save("Foreign", 403, line("Sugar", 60));
+        org.junit.jupiter.api.Assertions.assertEquals(0, count("substance") + count("evaluation"));
+    }
+
+    @Test
+    void nulCharactersAndNonTextUserNamesAreClientErrors() throws Exception {
+        call(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"a\\u0000b\",\"password\":\"test-value-123\"}"), 401);
+        call(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":null,\"password\":\"test-value-123\"}"), 400);
+        call(post("/ingredient").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Salt\",\"description\":\"a\\u0000b\"}"), 201);
+    }
 }
