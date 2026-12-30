@@ -130,6 +130,20 @@ POST /evaluation
 
 `/evaluation/listResult` returns at most the newest 5000 lines. The evaluation and all its lines are written in one transaction. `resultList` has at most 100 items; percentages are numbers from 0 to 100; every `recipeId` must be the active association of that product with that `ingredientId` (otherwise `400`).
 
+### Description and photo of a product
+
+Everyone can see them; only the account that created the product can change them. The table `product_details` is created on start-up. Uploaded photos are scaled to at most 900 pixels and saved as a new JPEG (about 100 KB), which also removes metadata such as the location.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/product/{id}/details` | `{"data": {"description", "photoVersion", "editable"}}`; `photoVersion` is `null` without a photo, `editable` is true for the owner |
+| `POST` | `/product/{id}/description` | `{"description"}`, at most 1000 characters, empty removes it → `204` |
+| `GET` | `/product/{id}/photo` | The photo (`image/jpeg`) or `404`; add `?v={photoVersion}` so that caches never show an old one |
+| `GET` | `/product/photos` | `{"data": {"{id}": photoVersion}}` of all products with a photo |
+| `POST` | `/product/{id}/photo-ticket` | `{"data": {"ticket"}}`, valid once within 10 minutes |
+| `PUT` | `/product/photo/{ticket}` | The JPEG or PNG file as the body → `204`. Needs no login, because the web app's file picker cannot send one |
+| `DELETE` | `/product/{id}/photo` | Remove the photo → `204` |
+
 ### Nutrition dialog (USDA)
 
 | Method | Path | Description |
@@ -150,6 +164,8 @@ Kept in memory, so they reset on restart. A `429` carries `Retry-After`.
 | Writes (`POST`, `DELETE`) per client address and minute (saving a recipe is one write) | 400 | `writes-per-minute` |
 | Calls to USDA per hour, all clients together (cache hits are free) | 900 | `upstream-per-hour` |
 | Request body (`413`) | 64 KiB | `max-body-bytes` |
+| Uploaded photo (`413`) | 10 MiB | `max-photo-bytes` |
+| Photos in total (`507`) | 1500 | fixed |
 
 The client address is `CF-Connecting-IP` (set by Cloudflare in front of Render), else the first `X-Forwarded-For` entry, else the connection's address.
 

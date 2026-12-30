@@ -83,7 +83,7 @@ class ApiIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbc.execute("TRUNCATE result_item, evaluation, recipe, product, substance, app_session, app_user "
+        jdbc.execute("TRUNCATE product_details, result_item, evaluation, recipe, product, substance, app_session, app_user "
                 + "RESTART IDENTITY CASCADE");
         long user = jdbc.queryForObject("INSERT INTO app_user (dx_username, dx_password_hash) "
                 + "VALUES ('tester', 'unused') RETURNING pk_id", Long.class);
@@ -484,5 +484,71 @@ class ApiIntegrationTest {
                 .content("{\"username\":null,\"password\":\"test-value-123\"}"), 400);
         call(post("/ingredient").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Salt\",\"description\":\"a\\u0000b\"}"), 201);
+    }
+
+    private static byte[] png(int width, int height) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(width, height,
+                java.awt.image.BufferedImage.TYPE_INT_RGB), "png", out);
+        return out.toByteArray();
+    }
+
+    private String ticket(long product) throws Exception {
+        return call(post("/product/" + product + "/photo-ticket"), 201).get("data").get("ticket").asString();
+    }
+
+    @Test
+    void theOwnerAddsAPhotoAndADescription() throws Exception {
+        long product = createProduct("Spread");
+        String details = "/product/" + product + "/details";
+        String photo = "/product/" + product + "/photo";
+        mvc.perform(get(details)).andExpect(status().isOk())
+                .andExpect(content().json("{\"data\":{\"description\":\"\",\"photoVersion\":null,\"editable\":true}}",
+                        JsonCompareMode.STRICT));
+        mvc.perform(get(photo)).andExpect(status().isNotFound());
+
+        call(post("/product/" + product + "/description").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"description\":\" Stir well. \"}"), 204);
+        String ticket = ticket(product);
+        // The browser sends the file without a login.
+        mvc.perform(put("/product/photo/" + ticket).header("Authorization", "").content(png(1800, 600)))
+                .andExpect(status().isNoContent());
+        mvc.perform(put("/product/photo/" + ticket).content(png(10, 10))).andExpect(status().isForbidden());
+
+        mvc.perform(get(details).header("Authorization", ""))
+                .andExpect(content().json("{\"data\":{\"description\":\"Stir well.\",\"photoVersion\":1,\"editable\":false}}",
+                        JsonCompareMode.STRICT));
+        byte[] stored = mvc.perform(get(photo).header("Authorization", "")).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG)).andReturn().getResponse().getContentAsByteArray();
+        org.junit.jupiter.api.Assertions.assertEquals(900,
+                javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored)).getWidth());
+
+        mvc.perform(get("/product/photos"))
+                .andExpect(content().json("{\"data\":{\"" + product + "\":1}}", JsonCompareMode.STRICT));
+
+        call(delete(photo), 204);
+        mvc.perform(get(photo)).andExpect(status().isNotFound());
+        mvc.perform(put("/product/photo/" + ticket(product)).content(png(10, 10))).andExpect(status().isNoContent());
+        mvc.perform(get(details)).andExpect(jsonPath("$.data.photoVersion", is(2)));
+    }
+
+    @Test
+    void photosAndDescriptionsAreRefusedForOthersAndForOtherFiles() throws Exception {
+        long product = createProduct("Spread");
+        String other = register("someone.else");
+        String text = "{\"description\":\"x\"}";
+        mvc.perform(post("/product/" + product + "/photo-ticket").header("Authorization", other))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/product/" + product + "/photo").header("Authorization", other))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/product/" + product + "/description").header("Authorization", other)
+                .contentType(MediaType.APPLICATION_JSON).content(text)).andExpect(status().isForbidden());
+        mvc.perform(post("/product/" + product + "/description").header("Authorization", "")
+                .contentType(MediaType.APPLICATION_JSON).content(text)).andExpect(status().isUnauthorized());
+        call(post("/product/" + product + "/description").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"description\":\"" + "x".repeat(1001) + "\"}"), 400);
+        call(post("/product/999/description").contentType(MediaType.APPLICATION_JSON).content(text), 404);
+        mvc.perform(put("/product/photo/" + ticket(product)).content("<svg/>")).andExpect(status().isUnsupportedMediaType());
+        org.junit.jupiter.api.Assertions.assertEquals(0, count("product_details"));
     }
 }
