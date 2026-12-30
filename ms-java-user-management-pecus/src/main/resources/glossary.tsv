@@ -1,0 +1,412 @@
+# German (and other label wording) = English name. Copy of hts_lib/backend/glossary.py in HackTheSnack.
+zucker	sugar
+rohrzucker	cane sugar
+rohrohrzucker	cane sugar
+brauner zucker	brown sugar
+puderzucker	powdered sugar
+vanillezucker	vanilla sugar
+traubenzucker	dextrose
+dextrose	dextrose
+glukose	glucose
+glucose	glucose
+fruktose	fructose
+fructose	fructose
+laktose	lactose
+milchzucker	lactose
+glukosesirup	glucose syrup
+glucosesirup	glucose syrup
+glukose-fruktose-sirup	high fructose corn syrup
+invertzuckersirup	invert sugar
+karamellsirup	caramel syrup
+ahornsirup	maple syrup
+agavendicksaft	agave syrup
+honig	honey
+melasse	molasses
+maltodextrin	maltodextrin
+gerstenmalzextrakt	barley malt extract
+malzextrakt	malt extract
+mehl	flour
+weizenmehl	wheat flour
+weizenvollkornmehl	whole wheat flour
+vollkornweizenmehl	whole wheat flour
+dinkelmehl	spelt flour
+roggenmehl	rye flour
+maismehl	corn flour
+reismehl	rice flour
+sojamehl	soy flour
+mandelmehl	almond flour
+hartweizengrieß	semolina
+weizengrieß	semolina
+grieß	semolina
+weizen	wheat
+roggen	rye
+gerste	barley
+hafer	oats
+haferflocken	rolled oats
+vollkornhaferflocken	whole grain rolled oats
+cornflakes	corn flakes
+mais	corn
+reis	rice
+quinoa	quinoa
+hirse	millet
+buchweizen	buckwheat
+weizenkleie	wheat bran
+haferkleie	oat bran
+gluten	gluten
+weizengluten	wheat gluten
+stärke	starch
+maisstärke	corn starch
+weizenstärke	wheat starch
+kartoffelstärke	potato starch
+tapiokastärke	tapioca starch
+modifizierte stärke	modified food starch
+reisflocken	rice flakes
+nudeln	pasta
+paniermehl	bread crumbs
+butter	butter
+butterreinfett	butter oil
+butterfett	butter oil
+margarine	margarine
+öl	oil
+pflanzenöl	vegetable oil
+pflanzliches öl	vegetable oil
+pflanzliche öle	vegetable oil
+pflanzenfett	vegetable shortening
+palmöl	palm oil
+palmfett	palm oil
+palmkernöl	palm kernel oil
+palmkernfett	palm kernel oil
+rapsöl	canola oil
+sonnenblumenöl	sunflower oil
+olivenöl	olive oil
+natives olivenöl extra	extra virgin olive oil
+kokosöl	coconut oil
+kokosfett	coconut oil
+sojaöl	soybean oil
+maisöl	corn oil
+kakaobutter	cocoa butter
+sheabutter	shea butter
+schmalz	lard
+schweineschmalz	lard
+milch	milk
+vollmilch	whole milk
+magermilch	skim milk
+vollmilchpulver	whole milk powder
+magermilchpulver	nonfat dry milk
+milchpulver	milk powder
+sahne	heavy cream
+schlagsahne	heavy whipping cream
+sahnepulver	cream powder
+saure sahne	sour cream
+crème fraîche	creme fraiche
+joghurt	yogurt
+naturjoghurt	plain yogurt
+joghurtpulver	yogurt powder
+quark	quark
+frischkäse	cream cheese
+käse	cheese
+mozzarella	mozzarella cheese
+parmesan	parmesan cheese
+emmentaler	swiss cheese
+cheddar	cheddar cheese
+buttermilch	buttermilk
+molke	whey
+molkenpulver	whey powder
+süßmolkenpulver	whey powder
+molkeneiweiß	whey protein
+milcheiweiß	milk protein
+ei	egg
+eier	eggs
+hühnerei	eggs
+vollei	whole egg
+volleipulver	whole egg powder
+eigelb	egg yolk
+eiweiß	egg white
+eiklar	egg white
+nüsse	nuts
+erdnüsse	peanuts
+erdnuss	peanuts
+erdnussmark	peanut butter
+erdnussbutter	peanut butter
+haselnüsse	hazelnuts
+haselnusskerne	hazelnuts
+haselnuss	hazelnuts
+mandeln	almonds
+mandel	almonds
+walnüsse	walnuts
+walnusskerne	walnuts
+cashewkerne	cashews
+cashewnüsse	cashews
+pistazien	pistachios
+pekannüsse	pecans
+macadamianüsse	macadamia nuts
+paranüsse	brazil nuts
+pinienkerne	pine nuts
+sonnenblumenkerne	sunflower seeds
+kürbiskerne	pumpkin seeds
+sesam	sesame seeds
+leinsamen	flaxseed
+chiasamen	chia seeds
+mohn	poppy seeds
+kokosraspeln	shredded coconut
+kokosnuss	coconut
+marzipan	marzipan
+nougat	nougat
+kakao	cocoa
+kakaopulver	cocoa powder
+fettarmes kakaopulver	cocoa powder
+stark entöltes kakaopulver	cocoa powder
+kakaomasse	chocolate liquor
+schokolade	chocolate
+zartbitterschokolade	dark chocolate
+vollmilchschokolade	milk chocolate
+weiße schokolade	white chocolate
+schokoladenstückchen	chocolate chips
+rosinen	raisins
+sultaninen	raisins
+korinthen	currants
+cranberries	dried cranberries
+datteln	dates
+feigen	figs
+aprikosen	apricots
+pflaumen	plums
+äpfel	apples
+apfel	apple
+apfelmark	apple puree
+apfelsaft	apple juice
+apfelsaftkonzentrat	apple juice concentrate
+bananen	bananas
+banane	banana
+erdbeeren	strawberries
+erdbeere	strawberries
+himbeeren	raspberries
+heidelbeeren	blueberries
+kirschen	cherries
+sauerkirschen	tart cherries
+orangen	oranges
+orangensaft	orange juice
+zitrone	lemon
+zitronensaft	lemon juice
+zitronensaftkonzentrat	lemon juice concentrate
+pfirsiche	peaches
+birnen	pears
+trauben	grapes
+mango	mango
+ananas	pineapple
+tomaten	tomatoes
+tomate	tomato
+tomatenmark	tomato paste
+tomatenpüree	tomato puree
+zwiebeln	onions
+zwiebel	onion
+zwiebelpulver	onion powder
+knoblauch	garlic
+knoblauchpulver	garlic powder
+kartoffeln	potatoes
+kartoffel	potato
+kartoffelflocken	potato flakes
+karotten	carrots
+möhren	carrots
+paprika	paprika
+gurken	cucumbers
+spinat	spinach
+brokkoli	broccoli
+blumenkohl	cauliflower
+lauch	leeks
+sellerie	celery
+champignons	mushrooms
+pilze	mushrooms
+oliven	olives
+erbsen	peas
+bohnen	beans
+kidneybohnen	kidney beans
+kichererbsen	chickpeas
+linsen	lentils
+soja	soy
+sojabohnen	soybeans
+petersilie	parsley
+basilikum	basil
+oregano	oregano
+thymian	thyme
+rosmarin	rosemary
+dill	dill
+schnittlauch	chives
+salz	salt
+speisesalz	salt
+meersalz	sea salt
+jodsalz	iodized salt
+pfeffer	black pepper
+zimt	cinnamon
+muskatnuss	nutmeg
+ingwer	ginger
+kurkuma	turmeric
+curry	curry powder
+senf	mustard
+essig	vinegar
+branntweinessig	distilled vinegar
+apfelessig	apple cider vinegar
+gewürze	spices
+kräuter	herbs
+vanille	vanilla
+vanilleextrakt	vanilla extract
+aroma	natural flavor
+aromen	natural flavors
+natürliches aroma	natural flavor
+natürliche aromen	natural flavors
+hefe	yeast
+hefeextrakt	yeast extract
+backtriebmittel	leavening
+backpulver	baking powder
+natron	baking soda
+natriumhydrogencarbonat	sodium bicarbonate
+ammoniumhydrogencarbonat	ammonium bicarbonate
+emulgator	emulsifier
+lecithin	lecithin
+lecithine	lecithin
+sojalecithin	soy lecithin
+sonnenblumenlecithin	sunflower lecithin
+säuerungsmittel	citric acid
+citronensäure	citric acid
+zitronensäure	citric acid
+ascorbinsäure	ascorbic acid
+milchsäure	lactic acid
+gelatine	gelatin
+pektin	pectin
+xanthan	xanthan gum
+guarkernmehl	guar gum
+johannisbrotkernmehl	locust bean gum
+carrageen	carrageenan
+kaliumsorbat	potassium sorbate
+natriumnitrit	sodium nitrite
+rindfleisch	beef
+schweinefleisch	pork
+hähnchenfleisch	chicken
+hähnchenbrust	chicken breast
+hühnerfleisch	chicken
+putenfleisch	turkey
+speck	bacon
+schinken	ham
+thunfisch	tuna
+lachs	salmon
+wasser	water
+trinkwasser	water
+kaffee	coffee
+tee	tea
+raffinierter zucker	sugar
+kristallzucker	sugar
+raffinadezucker	sugar
+karamellzuckersirup	caramel syrup
+glukose-fruktosesirup	high fructose corn syrup
+fruktose-glukose-sirup	high fructose corn syrup
+süßstoff	sweetener
+sucralose	sucralose
+aspartam	aspartame
+sorbit	sorbitol
+xylit	xylitol
+erythrit	erythritol
+weizenmehl type 405	wheat flour
+dinkelvollkornmehl	whole spelt flour
+roggenvollkornmehl	whole rye flour
+kokosmehl	coconut flour
+kichererbsenmehl	chickpea flour
+erbsenprotein	pea protein
+sojaprotein	soy protein
+sojaeiweiß	soy protein
+weizenprotein	wheat protein
+haferdrink	oat milk
+sojadrink	soy milk
+kondensmilch	condensed milk
+kefir	kefir
+ziegenmilch	goat milk
+mascarpone	mascarpone
+ricotta	ricotta cheese
+feta	feta cheese
+gouda	gouda cheese
+rapsfett	canola oil
+sonnenblumenfett	sunflower oil
+sesamöl	sesame oil
+erdnussöl	peanut oil
+rindertalg	beef tallow
+flohsamenschalen	psyllium husk
+inulin	inulin
+cellulose	cellulose
+natriumcarbonat	sodium carbonate
+kaliumcarbonat	potassium carbonate
+calciumcarbonat	calcium carbonate
+kaliumchlorid	potassium chloride
+mononatriumglutamat	monosodium glutamate
+koffein	caffeine
+kohlensäure	carbonated water
+apfelsäure	malic acid
+weinsäure	tartaric acid
+phosphorsäure	phosphoric acid
+natriumbenzoat	sodium benzoate
+sorbinsäure	sorbic acid
+tocopherol	vitamin e
+riboflavin	riboflavin
+niacin	niacin
+folsäure	folic acid
+eisen	iron
+süßholz	licorice
+lakritz	licorice
+zucchini	zucchini
+aubergine	eggplant
+rote bete	beets
+kürbis	pumpkin
+süßkartoffeln	sweet potatoes
+weißkohl	cabbage
+rotkohl	red cabbage
+sauerkraut	sauerkraut
+kapern	capers
+chili	chili pepper
+koriander	coriander
+kreuzkümmel	cumin
+kümmel	caraway seed
+nelken	cloves
+kardamom	cardamom
+lorbeerblätter	bay leaves
+minze	mint
+limette	lime
+limettensaft	lime juice
+kiwi	kiwi
+wassermelone	watermelon
+schwarze johannisbeeren	black currants
+brombeeren	blackberries
+holunderbeeren	elderberries
+rindergelatine	beef gelatin
+schweinegelatine	pork gelatin
+garnelen	shrimp
+sardellen	anchovies
+rotwein	red wine
+weißwein	white wine
+bier	beer
+skim milk powder	nonfat dry milk
+skimmed milk powder	nonfat dry milk
+skimmed milk	skim milk
+dried skimmed milk	nonfat dry milk
+whole milk powder	whole milk powder
+dried whole milk	whole milk powder
+cocoa mass	chocolate liquor
+cocoa paste	chocolate liquor
+fat-reduced cocoa	cocoa
+fat-reduced cocoa powder	cocoa powder
+low-fat cocoa powder	cocoa powder
+oat flakes	rolled oats
+glucose-fructose syrup	high fructose corn syrup
+fructose-glucose syrup	high fructose corn syrup
+icing sugar	powdered sugar
+wholemeal wheat flour	whole wheat flour
+wholemeal flour	whole wheat flour
+cornflour	corn starch
+maize starch	corn starch
+desiccated coconut	shredded coconut
+pepper	black pepper
+cream	heavy cream
+chilli powder	chili powder
+chili powder	chili powder
+cayenne pepper	cayenne pepper
+drinking water	water
+soya lecithin	soy lecithin
+soya beans	soybeans
+beetroot	beets
+lecithins	lecithin

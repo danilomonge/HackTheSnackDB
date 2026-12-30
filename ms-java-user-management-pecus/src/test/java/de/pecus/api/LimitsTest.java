@@ -80,7 +80,7 @@ class LimitsTest {
 
     private MockMvc limited() {
         NutritionService service = new NutritionService(new NutritionServiceTest.FakeHttp(), "k");
-        return MockMvcBuilders.standaloneSetup(new NutritionControllerImpl(service), new Echo())
+        return MockMvcBuilders.standaloneSetup(new NutritionControllerImpl(service, null), new Echo())
                 .addInterceptors(new RateLimitInterceptor(2, 3, clock)).build();
     }
 
@@ -162,7 +162,7 @@ class LimitsTest {
         assertThrows(UpstreamBudgetException.class, () -> service.lookupUsda("salt"));
         assertEquals(1, http.urls.size());
 
-        MockMvcBuilders.standaloneSetup(new NutritionControllerImpl(service)).build()
+        MockMvcBuilders.standaloneSetup(new NutritionControllerImpl(service, null)).build()
                 .perform(get("/api/nutrition").param("ingredient", "salt"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.detail").isString());

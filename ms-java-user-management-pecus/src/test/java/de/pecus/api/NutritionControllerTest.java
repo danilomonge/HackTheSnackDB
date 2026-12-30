@@ -22,7 +22,7 @@ class NutritionControllerTest {
 
     private static MockMvc mvc(NutritionServiceTest.FakeHttp http, String usdaKey) {
         return MockMvcBuilders.standaloneSetup(
-                new NutritionControllerImpl(new NutritionService(http, usdaKey))).build();
+                new NutritionControllerImpl(new NutritionService(http, usdaKey), null)).build();
     }
 
     @Test
