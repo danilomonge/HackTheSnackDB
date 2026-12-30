@@ -15,6 +15,9 @@ import org.springframework.web.servlet.HandlerMapping;
 /** Reading is public; every write outside /auth needs a logged-in user. */
 class AuthInterceptor implements HandlerInterceptor {
 
+    /** Carries a one-time ticket instead of the login (ProductDetails). */
+    private static final String UPLOAD_ROUTE = "/product/photo/{ticket}";
+
     private final Sessions sessions;
 
     AuthInterceptor(Sessions sessions) {
@@ -27,6 +30,7 @@ class AuthInterceptor implements HandlerInterceptor {
         String method = request.getMethod();
         String route = String.valueOf(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
         if (!(handler instanceof HandlerMethod) || route.startsWith("/auth/")
+                || UPLOAD_ROUTE.equals(route)
                 || "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method)) {
             return true;
         }

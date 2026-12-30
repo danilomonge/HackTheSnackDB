@@ -207,4 +207,5 @@ SELECT setval(pg_get_serial_sequence('category', 'pk_id'),    GREATEST((SELECT m
 SELECT setval(pg_get_serial_sequence('subcategory', 'pk_id'), GREATEST((SELECT max(pk_id) FROM subcategory), 1));
 
 -- Accounts (app_user, app_session) are created by the API on start-up
--- (de.pecus.api.auth.AccountSchema). product.dn_usuario_creador is the owner.
+-- (de.pecus.api.auth.AccountSchema), product_details (description and photo) by
+-- de.pecus.api.services.details.ProductDetails. product.dn_usuario_creador is the owner.

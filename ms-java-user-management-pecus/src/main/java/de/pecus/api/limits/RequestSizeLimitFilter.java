@@ -21,15 +21,20 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /** Refuses request bodies over the limit with 413, whether or not their length is announced. */
 public class RequestSizeLimitFilter extends OncePerRequestFilter {
 
-    private final int maxBytes;
+    private final int maxJsonBytes;
+    private final int maxPhotoBytes;
 
-    public RequestSizeLimitFilter(int maxBytes) {
-        this.maxBytes = maxBytes;
+    public RequestSizeLimitFilter(int maxJsonBytes, int maxPhotoBytes) {
+        this.maxJsonBytes = maxJsonBytes;
+        this.maxPhotoBytes = maxPhotoBytes;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        boolean photo = "PUT".equals(request.getMethod())
+                && request.getRequestURI().startsWith(request.getContextPath() + "/product/photo/");
+        int maxBytes = photo ? maxPhotoBytes : maxJsonBytes;
         long announced = request.getContentLengthLong();
         if (announced > maxBytes) {
             refuse(response);

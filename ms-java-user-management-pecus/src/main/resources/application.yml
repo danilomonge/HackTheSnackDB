@@ -77,6 +77,8 @@ app:
     writes-per-minute: 400
     upstream-per-hour: 900
     max-body-bytes: 65536
+    # Uploaded photos (stored as JPEG of at most 900 pixels).
+    max-photo-bytes: 10485760
   # Keeps the free Render instance awake by calling its own
   # public URL (see KeepAwakePinger). Empty = disabled (local runs, tests).
   keep-awake:

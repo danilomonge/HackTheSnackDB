@@ -175,7 +175,7 @@ class LimitsTest {
 
     @Test
     void oversizedBodiesAreRefused() throws Exception {
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new Echo()).addFilters(new RequestSizeLimitFilter(10)).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new Echo()).addFilters(new RequestSizeLimitFilter(10, 20)).build();
         mvc.perform(post("/recipe").content("x".repeat(10))).andExpect(status().isOk());
         mvc.perform(post("/recipe").content("x".repeat(11))).andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.detail").isString());
