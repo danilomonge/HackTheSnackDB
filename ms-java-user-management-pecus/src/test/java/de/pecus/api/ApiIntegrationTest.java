@@ -36,6 +36,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import de.pecus.api.services.nutrition.NutritionService;
+import de.pecus.api.services.nutrition.ProductNutrition;
+import de.pecus.api.services.nutrition.UpstreamHttp;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -83,7 +87,7 @@ class ApiIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbc.execute("TRUNCATE product_details, result_item, evaluation, recipe, product, substance, app_session, app_user "
+        jdbc.execute("TRUNCATE product_nutrition, product_details, result_item, evaluation, recipe, product, substance, app_session, app_user "
                 + "RESTART IDENTITY CASCADE");
         long user = jdbc.queryForObject("INSERT INTO app_user (dx_username, dx_password_hash) "
                 + "VALUES ('tester', 'unused') RETURNING pk_id", Long.class);
@@ -440,6 +444,49 @@ class ApiIntegrationTest {
         return call(post("/recipe/save").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"productName\":\"" + product + "\",\"items\":[" + String.join(",", lines) + "]}"),
                 expectedStatus);
+    }
+
+    private ProductNutrition nutrition(java.util.function.Function<String, String> foods, int lookups) {
+        NutritionService service = new NutritionService(url -> {
+            String food = foods.apply(url);
+            return new UpstreamHttp.Result(food == null ? 500 : 200, food);
+        }, "key");
+        return new ProductNutrition(jdbc, service, lookups);
+    }
+
+    private static String food(String name, double kcal) {
+        return "{\"foods\":[{\"description\":\"" + name + "\",\"foodNutrients\":["
+                + "{\"nutrientName\":\"Energy\",\"value\":" + kcal + "}]}]}";
+    }
+
+    @Test
+    void nutritionOfAProductIsCalculatedFromItsNewestRecipeAndStored() throws Exception {
+        java.util.function.Function<String, String> foods = url -> url.contains("SNACKFOOD") ? food("snackfood", 500) : "{}";
+        long product = save("Mix", 201, line("Snackfood", 100)).get("data").get("productId").asLong();
+        ProductNutrition nutrition = nutrition(foods, 100);
+        nutrition.refresh();
+        mvc.perform(get("/product/nutrition").header("Authorization", ""))
+                .andExpect(jsonPath("$.data." + product + ".kcal", is(500.0)));
+
+        // "Dextrose" and "Wasser" (German) are pure substances: no request needed.
+        save("Mix", 201, line("Dextrose", 50), line("Wasser", 20), line("Snackfood", 20), line("Unheardof", 10));
+        mvc.perform(get("/product/nutrition")).andExpect(content().json("{\"data\":{}}", JsonCompareMode.STRICT));
+        nutrition.refresh();
+        mvc.perform(get("/product/nutrition")).andExpect(content().json("{\"data\":{\"" + product + "\":{"
+                + "\"kcal\":300.0,\"fat\":0.0,\"carbs\":50.0,\"protein\":0.0,\"sodium\":0.0,"
+                + "\"incomplete\":[\"fat\",\"carbs\",\"protein\",\"sodium\",\"kcal\"],"
+                + "\"missing\":[\"UNHEARDOF\"],\"missingShare\":10.0}}}", JsonCompareMode.LENIENT));
+        org.junit.jupiter.api.Assertions.assertEquals(1, count("product_nutrition"));
+    }
+
+    @Test
+    void nutritionIsNotStoredWhenTheLookupFailsOrTheLimitIsReached() throws Exception {
+        save("Mix", 201, line("Snackfood", 60), line("Otherfood", 40));
+        nutrition(url -> null, 100).refresh();
+        nutrition(url -> "{}", 1).refresh();
+        org.junit.jupiter.api.Assertions.assertEquals(0, count("product_nutrition"));
+        nutrition(url -> "{}", 2).refresh(); // nothing known about either: stored, so it is not asked again
+        mvc.perform(get("/product/nutrition")).andExpect(jsonPath("$.data[*].missingShare", contains(100.0)));
     }
 
     private int count(String table) {

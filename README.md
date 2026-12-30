@@ -149,6 +149,7 @@ Everyone can see them; only the account that created the product can change them
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/nutrition?ingredient=sugar` | `{"data": {name, kcal, carbs, fat, protein, sodium (mg), per: "100g"}}` or `{"data": null}`. Common ingredients have a hand-picked generic food in `FoodNames` (`cumin` finds `Spices, cumin seed`). Others: exact (case-insensitive) matches among USDA branded foods, otherwise the generic food with the same words (`palm oil` finds `Oil, palm`). Pure substances (dextrose, citric acid, water, …) come from `PureSubstances`, calculated with the EU energy factors; every value is the median over all matches, or `null` if none of them lists it |
+| `GET` | `/product/nutrition` | `{"data": {"{id}": {kcal, fat, carbs, protein, sodium (mg), incomplete, missing, missingShare}}}`: values per 100 g of every product, calculated from its newest saved recipe and stored in `product_nutrition` (created on start-up). `missing` lists ingredients without data, `missingShare` their percentage; for nutrients in `incomplete` the real value may be higher. Calculated in the background after a recipe is saved and again after 30 days; a product appears once it is calculated |
 | `GET` | `/health` | `{"ok": true}` (the web app pings it on start-up) |
 
 USDA results (also "no match") are cached in memory for 24 h. Errors are `{"detail": "..."}` with status 400 (invalid input), 429 (limit reached), 503 (`USDA_API_KEY` missing) or 502 (USDA failed). Neither URLs nor keys appear in them.

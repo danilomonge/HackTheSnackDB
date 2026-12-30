@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import de.pecus.api.services.nutrition.NutritionService;
+import de.pecus.api.services.nutrition.ProductNutrition;
 import de.pecus.api.services.nutrition.UpstreamBudgetException;
 import de.pecus.api.services.nutrition.UpstreamException;
 
@@ -24,6 +25,7 @@ import de.pecus.api.services.nutrition.UpstreamException;
  * <pre>
  * GET  /health                          → {"ok": true}
  * GET  /api/nutrition?ingredient=sugar  → {"data": {...} | null}
+ * GET  /product/nutrition               → {"data": {"{id}": {...}, ...}}, calculated per product
  * </pre>
  *
  * Errors: 400 invalid input, 503 USDA key not configured, 502 upstream failure
@@ -35,9 +37,11 @@ public class NutritionControllerImpl {
     private static final int MAX_INGREDIENT_LENGTH = 200;
 
     private final NutritionService nutritionService;
+    private final ProductNutrition productNutrition;
 
-    public NutritionControllerImpl(NutritionService nutritionService) {
+    public NutritionControllerImpl(NutritionService nutritionService, ProductNutrition productNutrition) {
         this.nutritionService = nutritionService;
+        this.productNutrition = productNutrition;
     }
 
     @GetMapping(value = "/health", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -61,6 +65,12 @@ public class NutritionControllerImpl {
         } catch (UpstreamException e) {
             return detail(HttpStatus.BAD_GATEWAY, e.getMessage());
         }
+    }
+
+    @GetMapping(value = "/product/nutrition", produces = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String, Object> productNutrition() {
+        productNutrition.refreshSoon();
+        return Collections.singletonMap("data", productNutrition.all());
     }
 
     @ExceptionHandler(UpstreamBudgetException.class)

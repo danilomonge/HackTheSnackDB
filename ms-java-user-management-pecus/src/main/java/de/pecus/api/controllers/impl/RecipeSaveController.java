@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,7 @@ import de.pecus.api.repositories.usuarios.RecipeRepository;
 import de.pecus.api.repositories.usuarios.ResultItemRepository;
 import de.pecus.api.repositories.usuarios.SubCategoryRepository;
 import de.pecus.api.repositories.usuarios.SubstanceRepository;
+import de.pecus.api.services.nutrition.RecipeSaved;
 import de.pecus.api.util.SearchText;
 import de.pecus.api.util.ServiceUtil;
 import de.pecus.api.vo.ResponseErrorVO;
@@ -62,10 +64,11 @@ public class RecipeSaveController {
     private final CategoryRepository categories;
     private final SubCategoryRepository subCategories;
     private final Ownership ownership;
+    private final ApplicationEventPublisher events;
 
     RecipeSaveController(ProductRepository products, SubstanceRepository substances, RecipeRepository recipes,
             EvaluationRepository evaluations, ResultItemRepository resultItems, BrandRepository brands,
-            CategoryRepository categories, SubCategoryRepository subCategories, Ownership ownership) {
+            CategoryRepository categories, SubCategoryRepository subCategories, Ownership ownership, ApplicationEventPublisher events) {
         this.products = products;
         this.substances = substances;
         this.recipes = recipes;
@@ -75,6 +78,7 @@ public class RecipeSaveController {
         this.categories = categories;
         this.subCategories = subCategories;
         this.ownership = ownership;
+        this.events = events;
     }
 
     private record Line(String name, double mean, double std) {
@@ -141,6 +145,7 @@ public class RecipeSaveController {
         }
         resultItems.saveAll(items);
         resultItems.flush();
+        events.publishEvent(new RecipeSaved(product.getId()));
 
         ResponseVO<Map<String, Object>> response = new ResponseVO<>();
         response.setSuccess(true);
