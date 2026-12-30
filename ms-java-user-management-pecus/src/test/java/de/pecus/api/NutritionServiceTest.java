@@ -44,15 +44,15 @@ class NutritionServiceTest {
     @Test
     void usdaUsesTheMedianOfAllExactBrandedMatches() throws Exception {
         FakeHttp http = new FakeHttp();
-        http.body = "{\"foods\":[" + food("PEANUTS", 571, 39.3, 1390.0) + ","
-                + food("PEANUT BUTTER", 600, 50, 400.0) + ","
-                + food("Peanuts", 567, 49.2, 18.0) + ","
-                + food("PEANUTS", 585, 46.4, 384.0) + "]}";
+        http.body = "{\"foods\":[" + food("PRETZELS", 571, 39.3, 1390.0) + ","
+                + food("PRETZEL STICKS", 600, 50, 400.0) + ","
+                + food("Pretzels", 567, 49.2, 18.0) + ","
+                + food("PRETZELS", 585, 46.4, 384.0) + "]}";
         NutritionService service = new NutritionService(http, "usda-key");
 
-        Map<String, Object> data = service.lookupUsda("peanuts");
+        Map<String, Object> data = service.lookupUsda("pretzels");
 
-        assertEquals("PEANUTS", data.get("name"));
+        assertEquals("PRETZELS", data.get("name"));
         assertEquals(571.0, data.get("kcal"));
         assertEquals(46.4, data.get("fat"));
         assertEquals(20.0, data.get("carbs"));
@@ -61,7 +61,7 @@ class NutritionServiceTest {
         assertEquals("100g", data.get("per"));
         String url = http.urls.get(0);
         assertTrue(url.startsWith("https://api.nal.usda.gov/fdc/v1/foods/search?"), url);
-        assertTrue(url.contains("query=peanuts") && url.contains("dataType=Branded")
+        assertTrue(url.contains("query=pretzels") && url.contains("dataType=Branded")
                 && url.contains("pageSize=25") && url.contains("api_key=usda-key"), url);
     }
 
@@ -132,9 +132,9 @@ class NutritionServiceTest {
 
     @Test
     void genericNamesMatchOnlyTheSameFood() throws Exception {
-        String[][] same = {{"bananas", "Bananas, raw"}, {"egg white", "Egg, white, raw, fresh"},
-                {"high fructose corn syrup", "Syrups, corn, high-fructose"}, {"paprika", "Spices, paprika"},
-                {"cherries", "Cherry, raw"}};
+        String[][] same = {{"plums", "Plums, raw"}, {"egg white", "Egg, white, raw, fresh"},
+                {"high fructose corn syrup", "Syrups, corn, high-fructose"}, {"saffron", "Spices, saffron"},
+                {"blueberries", "Blueberry, raw"}};
         String[][] different = {{"chicken", "Fat, chicken"}, {"tomato", "Tomato powder"},
                 {"cabbage", "Cabbage, red, raw"}, {"milk", "Milk, whole"}, {"raw", "Fresh"}};
         for (String[] pair : same) {
@@ -153,8 +153,9 @@ class NutritionServiceTest {
                 food("Spices, cumin seed", 375, 22.3, 168.0));
 
         assertEquals("Spices, cumin seed", service.lookupUsda("Cumin").get("name"));
-        assertTrue(urls.get(0).contains("query=Cumin&") && urls.get(0).contains("dataType=Branded"), urls.get(0));
-        assertTrue(urls.get(1).contains("query=Spices%2C+cumin+seed&"), urls.get(1));
+        assertEquals(1, urls.size(), "branded foods are not asked");
+        assertTrue(urls.get(0).contains("query=Spices%2C+cumin+seed&")
+                && urls.get(0).contains("dataType=SR+Legacy"), urls.get(0));
         assertNull(genericFoods(new ArrayList<>(), food("Potato flour", 357, 0, 1.0)).lookupUsda("potato"));
     }
 
@@ -164,6 +165,7 @@ class NutritionServiceTest {
         NutritionService service = new NutritionService(http, "k");
 
         assertEquals(400.0, service.lookupUsda(" Dextrose ").get("kcal"));
+        assertEquals(0.0, service.lookupUsda("Water").get("kcal"));
         assertEquals(240.0, service.lookupUsda("sorbitol").get("kcal"));
         assertEquals(43380.0, service.lookupUsda("sodium carbonate").get("sodium"));
         Map<String, Object> acid = service.lookupUsda("citric acid");

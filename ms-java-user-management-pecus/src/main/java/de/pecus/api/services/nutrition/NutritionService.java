@@ -97,9 +97,10 @@ public class NutritionService {
     /**
      * Nutrition facts per 100 g, or null if USDA has no food of this name.
      *
-     * Branded foods must have exactly this name (ignoring case). If there is none,
+     * Common ingredients have a generic food chosen by hand ({@link FoodNames}). For
+     * others, branded foods must have exactly this name (ignoring case). If there is none,
      * the generic foods are searched, whose names are written differently
-     * ("Oil, palm", "Bananas, raw"); see {@link FoodNames}. Both rules are strict,
+     * ("Oil, palm", "Bananas, raw"). Both rules are strict,
      * so a vague query never returns data for a different food. Every value is the
      * median over all matches, so one unusual product does not decide the result.
      *
@@ -127,13 +128,15 @@ public class NutritionService {
     }
 
     private Map<String, Object> searchUsda(String query) throws UpstreamException {
-        String brandedName = FoodNames.brandedName(query);
-        List<JsonNode> matches = search(brandedName, "Branded", USDA_PAGE_SIZE,
-                description -> description.trim().equalsIgnoreCase(brandedName));
+        boolean listed = FoodNames.hasUsdaName(query);
+        List<JsonNode> matches = listed ? genericFoods(query) : List.of();
         if (matches.isEmpty()) {
-            String usdaName = FoodNames.usdaName(query);
-            matches = search(usdaName, "SR Legacy", USDA_GENERIC_PAGE_SIZE,
-                    description -> FoodNames.sameFood(usdaName, description));
+            String brandedName = FoodNames.brandedName(query);
+            matches = search(brandedName, "Branded", USDA_PAGE_SIZE,
+                    description -> description.trim().equalsIgnoreCase(brandedName));
+        }
+        if (matches.isEmpty() && !listed) {
+            matches = genericFoods(query);
         }
         if (matches.isEmpty()) {
             return null;
@@ -151,6 +154,12 @@ public class NutritionService {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private List<JsonNode> genericFoods(String query) throws UpstreamException {
+        String usdaName = FoodNames.usdaName(query);
+        return search(usdaName, "SR Legacy", USDA_GENERIC_PAGE_SIZE,
+                description -> FoodNames.sameFood(usdaName, description));
+    }
 
     private List<JsonNode> search(String query, String dataType, int pageSize, Predicate<String> accepts)
             throws UpstreamException {

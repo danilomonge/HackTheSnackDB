@@ -7,7 +7,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Nutrition facts of pure substances on ingredient lists that USDA does not have.
+ * Nutrition facts of pure substances on ingredient lists that USDA does not have,
+ * or only as branded foods with other contents (glucose, water).
  *
  * Energy follows the conversion factors of Regulation (EU) No 1169/2011, Annex XIV:
  * carbohydrate 4, polyols 2.4, fibre 2 and organic acids 3 kcal per gram; minerals have
@@ -27,6 +28,8 @@ final class PureSubstances {
         add("lactose", 400.0, 100.0, 0.0, 0.0, 0.0);
         add("maltodextrin", 400.0, 100.0, 0.0, 0.0, 0.0);
         add("sorbitol", 240.0, 100.0, 0.0, 0.0, 0.0);
+        add("glucose", 400.0, 100.0, 0.0, 0.0, 0.0);
+        add("cellulose", 200.0, null, 0.0, 0.0, 0.0);
         add("inulin", 200.0, null, 0.0, 0.0, 0.0);
         add("citric acid", 300.0, null, 0.0, 0.0, 0.0);
         add("lactic acid", 300.0, null, 0.0, 0.0, 0.0);
@@ -42,6 +45,7 @@ final class PureSubstances {
         add("sodium nitrite", 0.0, 0.0, 0.0, 0.0, 33320.0);
         add("monosodium glutamate", null, null, 0.0, null, 12290.0);
         add("sodium benzoate", null, null, 0.0, null, 15950.0);
+        add("water", 0.0, 0.0, 0.0, 0.0, 0.0);
     }
 
     private PureSubstances() {
