@@ -112,18 +112,24 @@ public class NutritionService {
             return null;
         }
 
+        Map<String, Object> pure = PureSubstances.find(searched);
+        if (pure != null) {
+            return pure;
+        }
+
         Cached cached = usdaCache.get(searched);
         if (cached != null && clock.millis() < cached.expires) {
             return cached.data;
         }
-        Map<String, Object> data = searchUsda(query, searched);
+        Map<String, Object> data = searchUsda(query);
         usdaCache.put(searched, new Cached(data, clock.millis() + USDA_CACHE_TTL.toMillis()));
         return data;
     }
 
-    private Map<String, Object> searchUsda(String query, String searched) throws UpstreamException {
-        List<JsonNode> matches = search(query, "Branded", USDA_PAGE_SIZE,
-                description -> description.trim().toLowerCase(Locale.ROOT).equals(searched));
+    private Map<String, Object> searchUsda(String query) throws UpstreamException {
+        String brandedName = FoodNames.brandedName(query);
+        List<JsonNode> matches = search(brandedName, "Branded", USDA_PAGE_SIZE,
+                description -> description.trim().equalsIgnoreCase(brandedName));
         if (matches.isEmpty()) {
             String usdaName = FoodNames.usdaName(query);
             matches = search(usdaName, "SR Legacy", USDA_GENERIC_PAGE_SIZE,

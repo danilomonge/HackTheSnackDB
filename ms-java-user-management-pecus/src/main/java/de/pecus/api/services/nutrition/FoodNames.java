@@ -45,6 +45,7 @@ final class FoodNames {
             Map.entry("malt extract", "Syrups, malt"),
             Map.entry("milk powder", "Milk, dry, whole, without added vitamin D"),
             Map.entry("nutmeg", "Spices, nutmeg, ground"),
+            Map.entry("nougat", "Candies, nougat, with almonds"),
             Map.entry("palm kernel oil", "Vegetable oil, palm kernel"),
             Map.entry("pectin", "Pectin, unsweetened, dry mix"),
             Map.entry("pork gelatin", "Gelatins, dry powder, unsweetened"),
@@ -58,6 +59,7 @@ final class FoodNames {
             Map.entry("soy milk", "Soymilk, original and vanilla, unfortified"),
             Map.entry("soy protein", "Soy protein isolate"),
             Map.entry("soybeans", "Soybeans, mature seeds, raw"),
+            Map.entry("starch", "Cornstarch"),
             Map.entry("wheat", "Wheat, soft red winter"),
             Map.entry("wheat gluten", "Vital wheat gluten"),
             Map.entry("wheat protein", "Vital wheat gluten"),
@@ -70,6 +72,14 @@ final class FoodNames {
             Map.entry("whole rye flour", "Rye flour, dark"),
             Map.entry("yeast", "Leavening agents, yeast, baker's, compressed"));
 
+    /** The same for ingredients that only branded foods have, under a longer name. */
+    private static final Map<String, String> BRANDED_NAMES = Map.of(
+            "erythritol", "erythritol sweetener",
+            "oat milk", "oatmilk",
+            "pea protein", "organic pea protein powder",
+            "psyllium husk", "whole psyllium husks",
+            "vanilla sugar", "vanilla sugar, vanilla");
+
     private FoodNames() {
     }
 
@@ -77,6 +87,12 @@ final class FoodNames {
     static String usdaName(String ingredient) {
         String name = ingredient.trim();
         return USDA_NAMES.getOrDefault(name.toLowerCase(Locale.ROOT), name);
+    }
+
+    /** The name to look for among the branded foods. */
+    static String brandedName(String ingredient) {
+        String name = ingredient.trim();
+        return BRANDED_NAMES.getOrDefault(name.toLowerCase(Locale.ROOT), name);
     }
 
     static boolean sameFood(String ingredient, String description) {
