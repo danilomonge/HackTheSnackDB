@@ -157,4 +157,27 @@ class NutritionServiceTest {
         assertTrue(urls.get(1).contains("query=Spices%2C+cumin+seed&"), urls.get(1));
         assertNull(genericFoods(new ArrayList<>(), food("Potato flour", 357, 0, 1.0)).lookupUsda("potato"));
     }
+
+    @Test
+    void pureSubstancesNeedNoRequest() throws Exception {
+        FakeHttp http = new FakeHttp();
+        NutritionService service = new NutritionService(http, "k");
+
+        assertEquals(400.0, service.lookupUsda(" Dextrose ").get("kcal"));
+        assertEquals(240.0, service.lookupUsda("sorbitol").get("kcal"));
+        assertEquals(43380.0, service.lookupUsda("sodium carbonate").get("sodium"));
+        Map<String, Object> acid = service.lookupUsda("citric acid");
+        assertEquals(300.0, acid.get("kcal"));
+        assertTrue(acid.containsKey("carbs") && acid.get("carbs") == null, "unknown, not zero");
+        assertTrue(http.urls.isEmpty());
+    }
+
+    @Test
+    void someIngredientsAreSearchedByTheirBrandedName() throws Exception {
+        FakeHttp http = new FakeHttp();
+        http.body = "{\"foods\":[" + food("OAT MILK CHOCOLATE", 500, 30, 1.0) + "," + food("OATMILK", 50, 2, 42.0) + "]}";
+        assertEquals("OATMILK", new NutritionService(http, "k").lookupUsda("Oat milk").get("name"));
+        assertTrue(http.urls.get(0).contains("query=oatmilk&"), http.urls.get(0));
+        assertEquals(1, http.urls.size());
+    }
 }
