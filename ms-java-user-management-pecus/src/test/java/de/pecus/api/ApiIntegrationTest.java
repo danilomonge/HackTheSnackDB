@@ -380,6 +380,19 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.data[*].name", contains("OATS")));
     }
 
+    /** The table allows it, e.g. for a row added in the database console. */
+    @Test
+    void aProductWithoutBrandOrCategoryDoesNotBreakTheList() throws Exception {
+        createProduct("Granola");
+        jdbc.update("INSERT INTO product (dx_name) VALUES ('MUESLI')");
+        mvc.perform(get("/product/list"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].name", contains("GRANOLA", "MUESLI")));
+        mvc.perform(get("/product/detail").param("name", "Muesli"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name", is("MUESLI")));
+    }
+
     @Test
     void trailingSlashesAreAccepted() throws Exception {
         mvc.perform(get("/product/list/")).andExpect(status().isOk());

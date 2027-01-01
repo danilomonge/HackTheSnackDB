@@ -2,6 +2,7 @@ package de.pecus.api.services.usuarios.impl;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.Set;
 import de.pecus.api.util.PageRequests;
 import de.pecus.api.util.SearchText;
@@ -13,7 +14,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import de.pecus.api.constant.DataConstants;
+import de.pecus.api.entities.BrandDO;
+import de.pecus.api.entities.CategoryDO;
 import de.pecus.api.entities.ProductDO;
+import de.pecus.api.entities.SubCategoryDO;
 import de.pecus.api.error.FuncionesBusinessError;
 import de.pecus.api.repositories.usuarios.BrandRepository;
 import de.pecus.api.repositories.usuarios.CategoryRepository;
@@ -132,12 +136,12 @@ public class ProductServiceImpl implements ProductService {
 				salida.setId(productDO.getId());
 				salida.setName(productDO.getName());
 				salida.setDescripcion(productDO.getDescripcion());
-				salida.setIdBrand(productDO.getBrand().getId());
-				salida.setNameBrand(productDO.getBrand().getName());
-				salida.setIdCategory(productDO.getCategory().getId());
-				salida.setNameCategory(productDO.getCategory().getName());
-				salida.setIdSubCategory(productDO.getSubCategory().getId());
-				salida.setNameSubCategory(productDO.getSubCategory().getName());
+				salida.setIdBrand(read(productDO.getBrand(), BrandDO::getId));
+				salida.setNameBrand(read(productDO.getBrand(), BrandDO::getName));
+				salida.setIdCategory(read(productDO.getCategory(), CategoryDO::getId));
+				salida.setNameCategory(read(productDO.getCategory(), CategoryDO::getName));
+				salida.setIdSubCategory(read(productDO.getSubCategory(), SubCategoryDO::getId));
+				salida.setNameSubCategory(read(productDO.getSubCategory(), SubCategoryDO::getName));
 
 				response.setData(salida);
 				// regresar la respuesta correcta con los registros obtenidos.
@@ -289,12 +293,12 @@ public class ProductServiceImpl implements ProductService {
 			productVO.setId(productDO.getId());
 			productVO.setName(productDO.getName());
 			productVO.setDescripcion(productDO.getDescripcion());
-			productVO.setIdBrand(productDO.getBrand().getId());
-			productVO.setNameBrand(productDO.getBrand().getName());
-			productVO.setIdCategory(productDO.getCategory().getId());
-			productVO.setNameCategory(productDO.getCategory().getName());
-			productVO.setIdSubCategory(productDO.getSubCategory().getId());
-			productVO.setNameSubCategory(productDO.getSubCategory().getName());
+			productVO.setIdBrand(read(productDO.getBrand(), BrandDO::getId));
+			productVO.setNameBrand(read(productDO.getBrand(), BrandDO::getName));
+			productVO.setIdCategory(read(productDO.getCategory(), CategoryDO::getId));
+			productVO.setNameCategory(read(productDO.getCategory(), CategoryDO::getName));
+			productVO.setIdSubCategory(read(productDO.getSubCategory(), SubCategoryDO::getId));
+			productVO.setNameSubCategory(read(productDO.getSubCategory(), SubCategoryDO::getName));
 
 			listaProductVO.add(productVO);
 		}
@@ -339,6 +343,11 @@ public class ProductServiceImpl implements ProductService {
 	}	
 
 
+
+	/** The value of a reference the table leaves optional; a product without it must not break the whole list. */
+	private static <T, R> R read(T reference, Function<T, R> getter) {
+		return reference == null ? null : getter.apply(reference);
+	}
 
 	private static Long orDefault(Long id) {
 		return ValidatorUtil.isNullOrZero(id) ? DEFAULT_REFERENCE_ID : id;
