@@ -63,7 +63,7 @@ HackTheSnackDB/
 
 ## Accounts
 
-Reading is public; every write needs `Authorization: Bearer <token>`.
+Reading is public, except for [private products](#private-products) and photos that wait for a review; every write needs `Authorization: Bearer <token>`.
 
 | Request | Result |
 |---|---|
