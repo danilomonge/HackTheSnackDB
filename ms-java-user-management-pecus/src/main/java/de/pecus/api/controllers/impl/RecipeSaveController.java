@@ -47,8 +47,10 @@ import de.pecus.api.vo.ResponseVO;
  * POST /recipe/save
  * {"productName": "Peanut butter",
  *  "items": [{"name": "Peanuts", "ingredientMeanPercentage": 90.0, "ingredientStdPercentage": 2.0}, ...]}
- * 201 {"data": {"productId", "evaluationId", "ingredientIds": [...], "recipeIds": [...]}}
+ * 201 {"data": {"private", "productId", "evaluationId", "ingredientIds": [...], "recipeIds": [...]}}
  * </pre>
+ * With {@code "private": true} only the account that saves it sees the product. Without it, a
+ * product that is private already stays private.
  */
 @RestController
 public class RecipeSaveController {
@@ -95,12 +97,19 @@ public class RecipeSaveController {
                             + " items with distinct names and percentages from 0 to 100 are required");
         }
 
-        ProductDO product = products.findByName(productName);
+        boolean wantsPrivate = Boolean.TRUE.equals(body.get("private"));
+        ProductDO product = products.findByName(productName, CurrentUser.id());
         if (product != null && !ownership.mayChange(product.getId())) {
-            return error(HttpStatus.FORBIDDEN, "NOT_OWNER_ERROR", Ownership.MESSAGE);
+            if (!wantsPrivate) {
+                return error(HttpStatus.FORBIDDEN, "NOT_OWNER_ERROR", Ownership.MESSAGE);
+            }
+            product = null; // a private product may have the name of somebody else's public one
         }
         if (product == null) {
-            product = createProduct(productName);
+            product = createProduct(productName, wantsPrivate);
+        } else if (wantsPrivate && !product.getPrivateProduct()) {
+            product.setPrivateProduct(true);
+            product = products.saveAndFlush(product);
         }
 
         List<Long> ingredientIds = new ArrayList<>();
@@ -149,15 +158,16 @@ public class RecipeSaveController {
 
         ResponseVO<Map<String, Object>> response = new ResponseVO<>();
         response.setSuccess(true);
-        response.setData(Map.of("productId", product.getId(), "evaluationId", evaluation.getId(),
+        response.setData(Map.of("private", product.getPrivateProduct(), "productId", product.getId(), "evaluationId", evaluation.getId(),
                 "ingredientIds", ingredientIds, "recipeIds", recipeIds));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    private ProductDO createProduct(String name) {
+    private ProductDO createProduct(String name, boolean isPrivate) {
         ProductDO product = new ProductDO();
         product.setName(name);
         product.setDescripcion(name);
+        product.setPrivateProduct(isPrivate);
         product.setBrand(brands.getReferenceById(DEFAULT_REFERENCE_ID));
         product.setCategory(categories.getReferenceById(DEFAULT_REFERENCE_ID));
         product.setSubCategory(subCategories.getReferenceById(DEFAULT_REFERENCE_ID));

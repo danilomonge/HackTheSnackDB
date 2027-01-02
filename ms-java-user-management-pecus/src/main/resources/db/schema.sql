@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS product (
     fk_brand_id            bigint       REFERENCES brand (pk_id),
     fk_category_id         bigint       REFERENCES category (pk_id),
     fk_subcategory_id      bigint       REFERENCES subcategory (pk_id),
+    dn_private             boolean      NOT NULL DEFAULT false, -- only shown to its creator
     dn_activo              boolean      NOT NULL DEFAULT true,
     dd_fecha_creacion      timestamp    NOT NULL DEFAULT now(),
     dn_usuario_creador     bigint       NOT NULL DEFAULT 1,
@@ -141,7 +142,7 @@ CREATE TABLE IF NOT EXISTS result_item (
 CREATE UNIQUE INDEX IF NOT EXISTS ux_brand_name_active       ON brand (dx_name)       WHERE dn_activo;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_category_name_active    ON category (dx_name)    WHERE dn_activo;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_subcategory_name_active ON subcategory (dx_name) WHERE dn_activo;
-CREATE UNIQUE INDEX IF NOT EXISTS ux_product_name_active     ON product (dx_name)     WHERE dn_activo;
+-- (product: see migrations.sql, which the API applies on every start)
 CREATE UNIQUE INDEX IF NOT EXISTS ux_substance_name_active   ON substance (dx_name)   WHERE dn_activo;
 -- A product contains an ingredient at most once.
 CREATE UNIQUE INDEX IF NOT EXISTS ux_recipe_pair_active      ON recipe (fk_product_id, fk_substance_id) WHERE dn_activo;

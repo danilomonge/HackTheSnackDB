@@ -60,13 +60,13 @@ class ProductApiTest {
         ProductControllerImpl controller = new ProductControllerImpl();
         ReflectionTestUtils.setField(controller, "productService", service);
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new ApiExceptionHandler()).build();
-        when(productRepository.findList(any(), any())).thenReturn(new PageImpl<>(Collections.emptyList()));
+        when(productRepository.findList(any(), any(), any())).thenReturn(new PageImpl<>(Collections.emptyList()));
     }
 
     private Pageable listed(String query) throws Exception {
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         mvc.perform(get("/product/list" + query)).andExpect(status().isOk());
-        verify(productRepository).findList(any(), pageable.capture());
+        verify(productRepository).findList(any(), any(), pageable.capture());
         return pageable.getValue();
     }
 
@@ -93,7 +93,7 @@ class ProductApiTest {
     @Test
     void searchTermsAreFoldedLikeTheStoredNames() throws Exception {
         mvc.perform(get("/product/list").param("name", " café müsli ")).andExpect(status().isOk());
-        verify(productRepository).findList(eq("CAFE MUSLI"), any());
+        verify(productRepository).findList(eq("CAFE MUSLI"), any(), any());
     }
 
     private static String product(String name) {

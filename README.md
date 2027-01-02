@@ -63,7 +63,7 @@ HackTheSnackDB/
 
 ## Accounts
 
-Reading is public; every write needs `Authorization: Bearer <token>`.
+Reading is public, except for [private products](#private-products) and photos that wait for a review; every write needs `Authorization: Bearer <token>`.
 
 | Request | Result |
 |---|---|
@@ -132,17 +132,36 @@ POST /evaluation
 
 ### Description and photo of a product
 
-Everyone can see them; only the account that created the product can change them. The table `product_details` is created on start-up. Uploaded photos are scaled to at most 900 pixels and saved as a new JPEG (about 100 KB), which also removes metadata such as the location.
+Everyone can see the description and the reviewed photo of a public product; only the account that created the product can change them. The table `product_details` is created on start-up. Uploaded photos are scaled to at most 900 pixels and saved as a new JPEG (about 100 KB), which also removes metadata such as the location.
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/product/{id}/details` | `{"data": {"description", "photoVersion", "editable"}}`; `photoVersion` is `null` without a photo, `editable` is true for the owner |
+| `GET` | `/product/{id}/details` | `{"data": {"description", "photoVersion", "editable"}}`; `photoVersion` is `null` without a photo, `editable` is true for the owner, who also gets `private`, `photoPending` and `photoKey` |
 | `POST` | `/product/{id}/description` | `{"description"}`, at most 1000 characters, empty removes it → `204` |
-| `GET` | `/product/{id}/photo` | The photo (`image/jpeg`) or `404`; add `?v={photoVersion}` so that caches never show an old one |
-| `GET` | `/product/photos` | `{"data": {"{id}": photoVersion}}` of all products with a photo |
+| `GET` | `/product/{id}/photo` | The photo (`image/jpeg`) or `404`; add `?v={photoVersion}` so that caches never show an old one. A photo that is not public (waiting for review, or of a private product) needs `&key={photoKey}` |
+| `GET` | `/product/photos` | `{"data": {"{id}": photoVersion}, "keys": {"{id}": photoKey}}` of all photos the caller can see; `keys` only has those that are not public |
 | `POST` | `/product/{id}/photo-ticket` | `{"data": {"ticket"}}`, valid once within 10 minutes |
 | `PUT` | `/product/photo/{ticket}` | The JPEG or PNG file as the body → `204`. Needs no login, because the web app's file picker cannot send one |
 | `DELETE` | `/product/{id}/photo` | Remove the photo → `204` |
+| `GET` | `/photos/pending` | Moderators: `{"data": [{"productId", "name", "photoVersion", "photoKey"}]}` of the photos to review; `403` for everyone else |
+| `POST` | `/product/{id}/photo-review` | Moderators: `{"photoVersion", "approved"}`; `false` removes the photo → `204`, `409` if the owner has changed it in the meantime |
+
+#### Photo review
+
+A new photo is only shown to its owner until a moderator approves it in the web app (*Account*). Photos of moderators need no review. Moderators are appointed in the database, for example in the Supabase SQL editor:
+
+```sql
+UPDATE app_user SET dn_moderator = true WHERE dx_username = 'their user name';
+```
+
+### Private products
+
+A private product is only in the answers for the account that created it: lists, details, recipes, evaluations, nutrition facts and photos. Everyone else gets the same answer as for a product that does not exist. Names are unique among public products and among the private ones of each account.
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/recipe/save` with `"private": true` | Saves the recipe as a private product. Without it, a product keeps the visibility it has; the answer contains `private` |
+| `POST` | `/product/{id}/privacy` | `{"private": bool}`, owner only → `204`, `409` if a public product has the name |
 
 ### Nutrition dialog (USDA)
 

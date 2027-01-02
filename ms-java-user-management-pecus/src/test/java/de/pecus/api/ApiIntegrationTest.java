@@ -563,7 +563,8 @@ class ApiIntegrationTest {
         String details = "/product/" + product + "/details";
         String photo = "/product/" + product + "/photo";
         mvc.perform(get(details)).andExpect(status().isOk())
-                .andExpect(content().json("{\"data\":{\"description\":\"\",\"photoVersion\":null,\"editable\":true}}",
+                .andExpect(content().json("{\"data\":{\"description\":\"\",\"photoVersion\":null,\"editable\":true,"
+                        + "\"private\":false,\"photoPending\":false,\"photoKey\":null}}",
                         JsonCompareMode.STRICT));
         mvc.perform(get(photo)).andExpect(status().isNotFound());
 
@@ -575,6 +576,8 @@ class ApiIntegrationTest {
                 .andExpect(status().isNoContent());
         mvc.perform(put("/product/photo/" + ticket).content(png(10, 10))).andExpect(status().isForbidden());
 
+        makeModerator("tester");
+        review(product, 1, true, 204);
         mvc.perform(get(details).header("Authorization", ""))
                 .andExpect(content().json("{\"data\":{\"description\":\"Stir well.\",\"photoVersion\":1,\"editable\":false}}",
                         JsonCompareMode.STRICT));
@@ -584,7 +587,7 @@ class ApiIntegrationTest {
                 javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored)).getWidth());
 
         mvc.perform(get("/product/photos"))
-                .andExpect(content().json("{\"data\":{\"" + product + "\":1}}", JsonCompareMode.STRICT));
+                .andExpect(content().json("{\"data\":{\"" + product + "\":1},\"keys\":{}}", JsonCompareMode.STRICT));
 
         call(delete(photo), 204);
         mvc.perform(get(photo)).andExpect(status().isNotFound());
@@ -610,5 +613,160 @@ class ApiIntegrationTest {
         call(post("/product/999/description").contentType(MediaType.APPLICATION_JSON).content(text), 404);
         mvc.perform(put("/product/photo/" + ticket(product)).content("<svg/>")).andExpect(status().isUnsupportedMediaType());
         org.junit.jupiter.api.Assertions.assertEquals(0, count("product_details"));
+    }
+
+    // ------------------------------------------------------ private products
+
+    /** Another account, without /auth/register, which allows few requests a minute. */
+    private String login(String name) {
+        long user = jdbc.queryForObject("INSERT INTO app_user (dx_username, dx_password_hash) VALUES (?, 'unused') "
+                + "RETURNING pk_id", Long.class, name);
+        jdbc.update("INSERT INTO app_session VALUES (encode(sha256(?::bytea), 'hex'), ?, now() + interval '1 day')",
+                name, user);
+        return "Bearer " + name;
+    }
+
+    private void makeModerator(String user) {
+        jdbc.update("UPDATE app_user SET dn_moderator = true WHERE dx_username = ?", user);
+    }
+
+    private JsonNode review(long product, long version, boolean approved, int expectedStatus) throws Exception {
+        return call(post("/product/" + product + "/photo-review").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"photoVersion\":" + version + ",\"approved\":" + approved + "}"), expectedStatus);
+    }
+
+    private JsonNode saveAs(String login, String product, boolean isPrivate, int expectedStatus, String... lines)
+            throws Exception {
+        JsonNode answer = call(post("/recipe/save").header("Authorization", login).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productName\":\"" + product + "\",\"private\":" + isPrivate + ",\"items\":["
+                        + String.join(",", lines) + "]}"), expectedStatus);
+        return answer.get("data");
+    }
+
+    private void setPrivate(long product, boolean isPrivate, int expectedStatus) throws Exception {
+        call(post("/product/" + product + "/privacy").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"private\":" + isPrivate + "}"), expectedStatus);
+    }
+
+    @Test
+    void aPrivateProductIsInvisibleToEveryoneElse() throws Exception {
+        String owner = "Bearer " + TOKEN;
+        JsonNode saved = saveAs(owner, "Secret sauce", true, 201, line("Saffron", 60), line("Salt", 40));
+        long product = saved.get("productId").asLong();
+        long saffron = saved.get("ingredientIds").get(0).asLong();
+        org.junit.jupiter.api.Assertions.assertTrue(saved.get("private").asBoolean());
+        jdbc.update("INSERT INTO product_nutrition (fk_product_id, fk_evaluation_id, dx_incomplete, dx_missing, "
+                + "dn_missing_share) VALUES (?, ?, '', '', 0)", product, saved.get("evaluationId").asLong());
+        call(put("/product/photo/" + ticket(product)).content(png(10, 10)), 204);
+        String other = login("someone.else");
+        makeModerator("someone.else");
+
+        String[][] lists = {{"/product/list", "1"}, {"/recipe/list?id=" + product, "2"},
+                {"/evaluation/listResult?idProduct=" + product, "2"},
+                {"/evaluation/listResult?idIngredient=" + saffron, "1"},
+                {"/evaluation/listResult?idProduct=" + product + "&idIngredient=" + saffron, "1"},
+                {"/product/nutrition", "1"}, {"/product/photos", "1"}, {"/ingredient/list", "2"}};
+        for (String[] list : lists) {
+            org.junit.jupiter.api.Assertions.assertEquals(Integer.parseInt(list[1]),
+                    call(get(list[0]), 200).get("data").size(), list[0]);
+            for (String login : new String[] {"", other}) {
+                org.junit.jupiter.api.Assertions.assertEquals(0,
+                        call(get(list[0]).header("Authorization", login), 200).get("data").size(), list[0]);
+            }
+        }
+        String[] single = {"/product/" + product + "/details", "/product/detail?name=Secret sauce",
+                "/product/detail?id=" + product, "/recipe/detailRecipeByProduct?idProduct=" + product
+                        + "&idIngredient=" + saffron};
+        for (String route : single) {
+            call(get(route), 200);
+            for (String login : new String[] {"", other}) {
+                call(get(route).header("Authorization", login), 404);
+            }
+        }
+        call(post("/product/" + product + "/description").header("Authorization", other)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"x\"}"), 404);
+        // Not even a moderator sees its photo; the owner's app opens it with the key.
+        org.junit.jupiter.api.Assertions.assertEquals(0,
+                call(get("/photos/pending").header("Authorization", other), 200).get("data").size());
+        String key = call(get("/product/" + product + "/details"), 200).get("data").get("photoKey").asString();
+        String photo = "/product/" + product + "/photo";
+        mvc.perform(get(photo).header("Authorization", "")).andExpect(status().isNotFound());
+        mvc.perform(get(photo).param("key", key).header("Authorization", "")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"));
+    }
+
+    @Test
+    void privateNamesDoNotBlockOthersAndPublicNamesStayUnique() throws Exception {
+        String owner = "Bearer " + TOKEN;
+        String other = login("someone.else");
+        long mine = saveAs(owner, "Cola", true, 201, line("Water", 90)).get("productId").asLong();
+        long theirs = saveAs(other, "Cola", false, 201, line("Water", 80)).get("productId").asLong();
+        org.junit.jupiter.api.Assertions.assertNotEquals(mine, theirs);
+        // Saving again without the option changes my own recipe and never publishes it.
+        JsonNode again = saveAs(owner, "Cola", false, 201, line("Water", 91));
+        org.junit.jupiter.api.Assertions.assertEquals(mine, again.get("productId").asLong());
+        org.junit.jupiter.api.Assertions.assertTrue(again.get("private").asBoolean());
+        setPrivate(mine, false, 409);
+        call(get("/product/detail?name=cola").header("Authorization", ""), 200);
+
+        saveAs(other, "Tea", false, 201, line("Water", 99));
+        call(post("/recipe/save").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"productName\":\"Tea\",\"items\":[" + line("Water", 98) + "]}"), 403);
+        long tea = saveAs(owner, "Tea", true, 201, line("Water", 98)).get("productId").asLong();
+        mvc.perform(get("/product/list")).andExpect(jsonPath("$.data", hasSize(4)));
+        mvc.perform(get("/product/detail?name=tea")).andExpect(jsonPath("$.data.id", is((int) tea)));
+    }
+
+    @Test
+    void theOwnerDecidesWhoSeesAProduct() throws Exception {
+        long product = createProduct("Spread");
+        setPrivate(product, true, 204);
+        call(get("/product/detail?name=Spread").header("Authorization", ""), 404);
+        setPrivate(product, false, 204);
+        call(get("/product/detail?name=Spread").header("Authorization", ""), 200);
+        mvc.perform(post("/product/" + product + "/privacy").header("Authorization", login("someone.else"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"private\":true}")).andExpect(status().isForbidden());
+        call(post("/product/" + product + "/privacy").contentType(MediaType.APPLICATION_JSON).content("{}"), 400);
+    }
+
+    // ---------------------------------------------------------- photo review
+
+    @Test
+    void photosAreShownOnceAModeratorApprovesThem() throws Exception {
+        long product = createProduct("Spread");
+        String photo = "/product/" + product + "/photo";
+        call(put("/product/photo/" + ticket(product)).content(png(10, 10)), 204);
+
+        JsonNode mine = call(get("/product/" + product + "/details"), 200).get("data");
+        org.junit.jupiter.api.Assertions.assertTrue(mine.get("photoPending").asBoolean());
+        org.junit.jupiter.api.Assertions.assertEquals(1, mine.get("photoVersion").asInt());
+        mvc.perform(get("/product/" + product + "/details").header("Authorization", ""))
+                .andExpect(jsonPath("$.data.photoVersion").isEmpty()).andExpect(jsonPath("$.data.photoKey").doesNotExist());
+        mvc.perform(get("/product/photos").header("Authorization", "")).andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get(photo).header("Authorization", "")).andExpect(status().isNotFound());
+        mvc.perform(get(photo).param("key", "")).andExpect(status().isNotFound());
+
+        call(get("/photos/pending"), 403);
+        review(product, 1, true, 403);
+        makeModerator("tester");
+        JsonNode pending = call(get("/photos/pending"), 200).get("data").get(0);
+        mvc.perform(get(photo).param("key", pending.get("photoKey").asString())).andExpect(status().isOk());
+        // Only the photo that was looked at is approved.
+        review(product, 7, true, 409);
+        review(product, 1, true, 204);
+        org.junit.jupiter.api.Assertions.assertEquals(0, call(get("/photos/pending"), 200).get("data").size());
+        mvc.perform(get(photo).header("Authorization", "")).andExpect(status().isOk());
+
+        String author = login("author");
+        long theirs = saveAs(author, "Tea", false, 201, line("Water", 99)).get("productId").asLong();
+        String ticket = call(post("/product/" + theirs + "/photo-ticket").header("Authorization", author), 201)
+                .get("data").get("ticket").asString();
+        call(put("/product/photo/" + ticket).content(png(10, 10)), 204);
+        review(theirs, 1, false, 204);
+        mvc.perform(get("/product/" + theirs + "/details").header("Authorization", author))
+                .andExpect(jsonPath("$.data.photoVersion").isEmpty());
+        // A moderator's own new photo needs no review.
+        call(put("/product/photo/" + ticket(product)).content(png(10, 10)), 204);
+        mvc.perform(get("/product/photos").header("Authorization", "")).andExpect(jsonPath("$.data." + product, is(2)));
     }
 }

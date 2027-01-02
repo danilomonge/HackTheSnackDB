@@ -47,8 +47,12 @@ public interface SubstanceRepository extends JpaRepository<SubstanceDO, Serializ
 	@Query(value = " SELECT r" 
 			+ " FROM  SubstanceDO r"
 			+ " WHERE r.active = true "
-			+ " AND (:name IS NULL OR (TRANSLATE(UPPER(r.name),'" + SearchText.ACCENTED + "','" + SearchText.PLAIN + "') LIKE %:name%))")
-	Page<SubstanceDO> findList(@Param("name") String name,
+			+ " AND (:name IS NULL OR (TRANSLATE(UPPER(r.name),'" + SearchText.ACCENTED + "','" + SearchText.PLAIN + "') LIKE %:name%))"
+			// Ingredients that are only used in products the user cannot see would reveal those.
+			+ " AND (NOT EXISTS (SELECT c.id FROM RecipeDO c WHERE c.substanceId = r.id) OR EXISTS ("
+			+ "SELECT c.id FROM RecipeDO c, ProductDO p WHERE c.substanceId = r.id AND p.id = c.productId AND"
+			+ ProductRepository.VISIBLE + "))")
+	Page<SubstanceDO> findList(@Param("name") String name, @Param("user") Long user,
                              Pageable pageable);
 	
 }

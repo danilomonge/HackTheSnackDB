@@ -13,6 +13,7 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import de.pecus.api.auth.CurrentUser;
 import de.pecus.api.entities.ProductDO;
 import de.pecus.api.entities.SubstanceDO;
 import de.pecus.api.repositories.usuarios.ProductRepository;
@@ -40,17 +41,18 @@ public class NameLookup {
 		return names;
 	}
 
-	/** Map of product id to name. Unknown ids are absent. */
-	public Map<Long, String> productNames(Collection<Long> ids) {
-		Map<Long, String> names = new HashMap<>();
+	/** Map of product id to product. Unknown ids are absent. */
+	public Map<Long, ProductDO> products(Collection<Long> ids) {
+		Map<Long, ProductDO> products = new HashMap<>();
 		for (ProductDO p : productRepository.findAllById(distinct(ids))) {
-			names.put(p.getId(), p.getName());
+			products.put(p.getId(), p);
 		}
-		return names;
+		return products;
 	}
 
+	/** Also false for a private product of somebody else. */
 	public boolean productExists(Long id) {
-		return id != null && productRepository.findById(id) != null;
+		return id != null && productRepository.findVisible(id, CurrentUser.id()) != null;
 	}
 
 	public boolean ingredientExists(Long id) {

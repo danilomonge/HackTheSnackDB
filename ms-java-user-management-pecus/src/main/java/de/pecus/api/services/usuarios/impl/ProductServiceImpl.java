@@ -176,7 +176,7 @@ public class ProductServiceImpl implements ProductService {
 					request.getOrderType(), SORTABLE);
 
 			// ejecucion de la busqueda por el parametro recibido
-			listaProduct = productRepository.findList(SearchText.fold(request.getParameters().getName()), pageable);
+			listaProduct = productRepository.findList(SearchText.fold(request.getParameters().getName()), CurrentUser.id(), pageable);
 
 			// An empty result is a valid answer: success with an empty list.
 			// Regresar la respuesta correcta con los registros obtenidos.
@@ -292,6 +292,7 @@ public class ProductServiceImpl implements ProductService {
 			
 			productVO.setId(productDO.getId());
 			productVO.setName(productDO.getName());
+			productVO.setPrivateProduct(productDO.getPrivateProduct());
 			productVO.setDescripcion(productDO.getDescripcion());
 			productVO.setIdBrand(read(productDO.getBrand(), BrandDO::getId));
 			productVO.setNameBrand(read(productDO.getBrand(), BrandDO::getName));
@@ -324,11 +325,11 @@ public class ProductServiceImpl implements ProductService {
 				} else {
 					//Buscamos por nombre
 					// Names are stored upper-case: match regardless of case and surrounding spaces.
-					registro = productRepository.findByName(SearchText.canonicalName(name));
+					registro = productRepository.findByName(SearchText.canonicalName(name), CurrentUser.id());
 				}
 			} else {
 				//Consulta
-				registro = productRepository.findById(id);
+				registro = productRepository.findVisible(id, CurrentUser.id());
 			}
 			//Validacion de existencia
 			if (ValidatorUtil.isNull(registro)) {

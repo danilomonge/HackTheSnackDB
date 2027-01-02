@@ -25,6 +25,8 @@ public class AccountSchema implements InitializingBean {
                 + "dx_username varchar(30) NOT NULL UNIQUE, "
                 + "dx_password_hash varchar(200) NOT NULL, "
                 + "dd_fecha_creacion timestamp NOT NULL DEFAULT now())");
+        // Reviews photos; switched on by hand in the database (README: "Photo review").
+        jdbc.execute("ALTER TABLE app_user ADD COLUMN IF NOT EXISTS dn_moderator boolean NOT NULL DEFAULT false");
         jdbc.execute("CREATE TABLE IF NOT EXISTS app_session ("
                 + "dx_token_hash char(64) PRIMARY KEY, "
                 + "fk_user_id bigint NOT NULL REFERENCES app_user (pk_id) ON DELETE CASCADE, "
