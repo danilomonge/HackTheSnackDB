@@ -80,11 +80,12 @@ public class ProductNutrition implements InitializingBean {
         jdbc.execute("ALTER TABLE product_nutrition ENABLE ROW LEVEL SECURITY");
     }
 
-    /** Product id -> values of its newest recipe; products that are not calculated yet are left out. */
-    public Map<Long, Map<String, Object>> all() {
+    /** Product id -> values of its newest recipe, for every product this user can see and that is calculated already. */
+    public Map<Long, Map<String, Object>> all(Long user) {
         Map<Long, Map<String, Object>> all = new TreeMap<>();
         jdbc.query("SELECT n.* FROM product_nutrition n JOIN (" + NEWEST + ") e ON e.pk_id = n.fk_evaluation_id "
-                + "JOIN product p ON p.pk_id = n.fk_product_id WHERE p.dn_activo", row -> {
+                + "JOIN product p ON p.pk_id = n.fk_product_id WHERE p.dn_activo "
+                + "AND (NOT p.dn_private OR p.dn_usuario_creador = ?)", row -> {
                     Map<String, Object> values = new LinkedHashMap<>();
                     for (String nutrient : NUTRIENTS) {
                         values.put(nutrient, row.getObject("dn_" + nutrient));
@@ -93,7 +94,7 @@ public class ProductNutrition implements InitializingBean {
                     values.put("missing", split(row.getString("dx_missing")));
                     values.put("missingShare", row.getDouble("dn_missing_share"));
                     all.put(row.getLong("fk_product_id"), values);
-                });
+                }, user);
         return all;
     }
 

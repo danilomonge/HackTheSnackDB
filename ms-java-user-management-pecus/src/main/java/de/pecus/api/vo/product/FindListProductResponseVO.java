@@ -1,5 +1,7 @@
 package de.pecus.api.vo.product;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * 
  * @author Jose_Luis_Garcia
@@ -18,6 +20,9 @@ public class FindListProductResponseVO {
 
 	// Descripcion del registro
 	private String descripcion;
+
+	// Only shown to the account that created it
+	private Boolean privateProduct;
 
 	// Brand
 	private Long idBrand;
@@ -44,6 +49,14 @@ public class FindListProductResponseVO {
 	}
 	public void setName(String name) {
 		this.name = name;
+	}
+
+	@JsonProperty("private")
+	public Boolean getPrivateProduct() {
+		return privateProduct;
+	}
+	public void setPrivateProduct(Boolean privateProduct) {
+		this.privateProduct = privateProduct;
 	}
 
 	public String getDescripcion() {

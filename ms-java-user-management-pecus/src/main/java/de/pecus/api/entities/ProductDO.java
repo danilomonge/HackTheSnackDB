@@ -34,6 +34,9 @@ public class ProductDO extends AuditBase<Long> implements Serializable {
 	private String name;
 	@Column(name =  "DX_DESCRIPTION" )
 	private String descripcion;
+	/** Only shown to the account that created it. */
+	@Column(name = "DN_PRIVATE", nullable = false)
+	private Boolean privateProduct = false;
 	
 	/****************************  RELACION 1..N ******************************/
 	@ManyToOne(fetch = FetchType.EAGER)
@@ -72,6 +75,14 @@ public class ProductDO extends AuditBase<Long> implements Serializable {
 
 	public void setName(String name) {
 		this.name = name;
+	}
+
+	public Boolean getPrivateProduct() {
+		return privateProduct;
+	}
+
+	public void setPrivateProduct(Boolean privateProduct) {
+		this.privateProduct = privateProduct;
 	}
 
 	public String getDescripcion() {

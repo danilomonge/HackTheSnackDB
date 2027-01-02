@@ -133,7 +133,7 @@ public class RecipeControllerImpl {
             @RequestParam(value = "id", required = false) Long idProduct) {
         ResponseVO<List<Map<String, Object>>> response = new ResponseVO<>();
         try {
-            List<RecipeDO> recipes = idProduct == null
+            List<RecipeDO> recipes = !nameLookup.productExists(idProduct)
                     ? Collections.emptyList()
                     : inLabelOrder(idProduct, recipeRepository.findByProductId(idProduct));
             Map<Long, String> names = nameLookup.ingredientNames(
@@ -165,7 +165,7 @@ public class RecipeControllerImpl {
             @RequestParam("idIngredient") Long idIngredient) {
         try {
             RecipeDO recipe = recipeRepository.findByProductIdAndSubstanceId(idProduct, idIngredient);
-            if (recipe == null) {
+            if (recipe == null || !nameLookup.productExists(idProduct)) {
                 return error(HttpStatus.NOT_FOUND, "NOT_FOUND_ERROR", "No recipe for this product and ingredient");
             }
             Map<String, Object> data = toMap(recipe);
@@ -186,7 +186,8 @@ public class RecipeControllerImpl {
             @RequestParam("idProduct") Long idProduct,
             @RequestParam("idIngredient") Long idIngredient) {
         try {
-            RecipeDO recipe = recipeRepository.findByProductIdAndSubstanceId(idProduct, idIngredient);
+            RecipeDO recipe = nameLookup.productExists(idProduct)
+                    ? recipeRepository.findByProductIdAndSubstanceId(idProduct, idIngredient) : null;
             if (recipe != null && !ownership.mayChange(idProduct)) {
                 return error(HttpStatus.FORBIDDEN, "NOT_OWNER_ERROR", Ownership.MESSAGE);
             }

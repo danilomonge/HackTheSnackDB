@@ -29,7 +29,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.pecus.api.auth.CurrentUser;
 import de.pecus.api.auth.Ownership;
+import de.pecus.api.entities.ProductDO;
 import de.pecus.api.entities.EvaluationDO;
 import de.pecus.api.entities.ResultItemDO;
 import de.pecus.api.repositories.usuarios.EvaluationRepository;
@@ -187,11 +189,11 @@ public class EvaluationControllerImpl {
         try {
             List<ResultItemDO> items;
             if (idProduct != null && idIngredient != null) {
-                items = resultItemRepository.findByProductIdAndSubstanceId(idProduct, idIngredient, Limit.of(MAX_LISTED_ROWS));
+                items = resultItemRepository.findByProductIdAndSubstanceId(idProduct, idIngredient, CurrentUser.id(), Limit.of(MAX_LISTED_ROWS));
             } else if (idProduct != null) {
-                items = resultItemRepository.findByProductId(idProduct, Limit.of(MAX_LISTED_ROWS));
+                items = resultItemRepository.findByProductId(idProduct, CurrentUser.id(), Limit.of(MAX_LISTED_ROWS));
             } else if (idIngredient != null) {
-                items = resultItemRepository.findBySubstanceId(idIngredient, Limit.of(MAX_LISTED_ROWS));
+                items = resultItemRepository.findBySubstanceId(idIngredient, CurrentUser.id(), Limit.of(MAX_LISTED_ROWS));
             } else {
                 items = Collections.emptyList();
             }
@@ -276,14 +278,16 @@ public class EvaluationControllerImpl {
     private List<Map<String, Object>> enrich(List<ResultItemDO> items) {
         Map<Long, String> ingredientNames = nameLookup.ingredientNames(
                 items.stream().map(ResultItemDO::getSubstanceId).collect(Collectors.toList()));
-        Map<Long, String> productNames = nameLookup.productNames(
+        Map<Long, ProductDO> products = nameLookup.products(
                 items.stream().map(ResultItemDO::getProductId).collect(Collectors.toList()));
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (ResultItemDO ri : items) {
             Map<String, Object> m = resultItemToMap(ri);
             m.put("ingredientName", ingredientNames.getOrDefault(ri.getSubstanceId(), "Unknown"));
-            m.put("productName", productNames.getOrDefault(ri.getProductId(), "Unknown"));
+            ProductDO product = products.get(ri.getProductId());
+            m.put("productName", product == null ? "Unknown" : product.getName());
+            m.put("productPrivate", product != null && Boolean.TRUE.equals(product.getPrivateProduct()));
             m.put("evaluationDate", ri.getCreationDate() != null
                 ? ISO_FMT.format(ri.getCreationDate().toInstant()) : null);
             result.add(m);

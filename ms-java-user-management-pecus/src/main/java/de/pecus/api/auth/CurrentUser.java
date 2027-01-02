@@ -3,7 +3,7 @@ package de.pecus.api.auth;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
-/** The logged-in user of the current request, set by {@link AuthInterceptor}. */
+/** The logged-in user of the current request, or null; set by {@link AuthInterceptor}. */
 public final class CurrentUser {
 
     static final String ATTRIBUTE = CurrentUser.class.getName();

@@ -49,6 +49,10 @@ spring:
       idle-timeout: 300000
       max-lifetime: 600000
       keepalive-time: 120000
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/migrations.sql
   jpa:
     open-in-view: false
     show-sql: false

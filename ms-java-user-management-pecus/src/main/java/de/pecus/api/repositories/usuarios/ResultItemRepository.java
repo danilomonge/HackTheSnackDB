@@ -20,12 +20,15 @@ public interface ResultItemRepository extends JpaRepository<ResultItemDO, Serial
     @Query("SELECT r FROM ResultItemDO r WHERE r.active = true AND r.evaluationId = :evaluationId ORDER BY r.id ASC")
     List<ResultItemDO> findByEvaluationId(@Param("evaluationId") Long evaluationId);
 
-    @Query("SELECT r FROM ResultItemDO r WHERE r.active = true AND r.productId = :productId AND r.substanceId = :substanceId ORDER BY r.id DESC")
-    List<ResultItemDO> findByProductIdAndSubstanceId(@Param("productId") Long productId, @Param("substanceId") Long substanceId, Limit limit);
+    @Query("SELECT r FROM ResultItemDO r WHERE r.active = true AND r.productId = :productId AND r.substanceId = :substanceId "
+            + "AND EXISTS (SELECT p.id FROM ProductDO p WHERE p.id = r.productId AND" + ProductRepository.VISIBLE + ") ORDER BY r.id DESC")
+    List<ResultItemDO> findByProductIdAndSubstanceId(@Param("productId") Long productId, @Param("substanceId") Long substanceId, @Param("user") Long user, Limit limit);
 
-    @Query("SELECT r FROM ResultItemDO r WHERE r.active = true AND r.productId = :productId ORDER BY r.id DESC")
-    List<ResultItemDO> findByProductId(@Param("productId") Long productId, Limit limit);
+    @Query("SELECT r FROM ResultItemDO r WHERE r.active = true AND r.productId = :productId "
+            + "AND EXISTS (SELECT p.id FROM ProductDO p WHERE p.id = r.productId AND" + ProductRepository.VISIBLE + ") ORDER BY r.id DESC")
+    List<ResultItemDO> findByProductId(@Param("productId") Long productId, @Param("user") Long user, Limit limit);
 
-    @Query("SELECT r FROM ResultItemDO r WHERE r.active = true AND r.substanceId = :substanceId ORDER BY r.id DESC")
-    List<ResultItemDO> findBySubstanceId(@Param("substanceId") Long substanceId, Limit limit);
+    @Query("SELECT r FROM ResultItemDO r WHERE r.active = true AND r.substanceId = :substanceId "
+            + "AND EXISTS (SELECT p.id FROM ProductDO p WHERE p.id = r.productId AND" + ProductRepository.VISIBLE + ") ORDER BY r.id DESC")
+    List<ResultItemDO> findBySubstanceId(@Param("substanceId") Long substanceId, @Param("user") Long user, Limit limit);
 }

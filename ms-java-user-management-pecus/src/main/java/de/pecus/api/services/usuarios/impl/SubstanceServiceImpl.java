@@ -18,6 +18,7 @@ import de.pecus.api.error.FuncionesBusinessError;
 import de.pecus.api.repositories.usuarios.SubstanceRepository;
 import de.pecus.api.services.usuarios.SubstanceService;
 import de.pecus.api.util.ResponseUtil;
+import de.pecus.api.auth.CurrentUser;
 import de.pecus.api.util.ServiceUtil;
 import de.pecus.api.util.StringUtil;
 import de.pecus.api.util.ValidatorUtil;
@@ -141,7 +142,7 @@ public class SubstanceServiceImpl implements SubstanceService {
 					request.getOrderType(), SORTABLE);
 
 			// ejecucion de la busqueda por el parametro recibido
-			listaSubstance = substanceRepository.findList(SearchText.fold(request.getParameters().getName()), pageable);
+			listaSubstance = substanceRepository.findList(SearchText.fold(request.getParameters().getName()), CurrentUser.id(), pageable);
 
 			// An empty result is a valid answer: success with an empty list.
 			// Regresar la respuesta correcta con los registros obtenidos.

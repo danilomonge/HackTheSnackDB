@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import de.pecus.api.auth.CurrentUser;
 import de.pecus.api.services.nutrition.NutritionService;
 import de.pecus.api.services.nutrition.ProductNutrition;
 import de.pecus.api.services.nutrition.UpstreamBudgetException;
@@ -70,7 +71,7 @@ public class NutritionControllerImpl {
     @GetMapping(value = "/product/nutrition", produces = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> productNutrition() {
         productNutrition.refreshSoon();
-        return Collections.singletonMap("data", productNutrition.all());
+        return Collections.singletonMap("data", productNutrition.all(CurrentUser.id()));
     }
 
     @ExceptionHandler(UpstreamBudgetException.class)
